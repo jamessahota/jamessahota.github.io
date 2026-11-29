@@ -64,6 +64,31 @@ export function firstResultIndices(sessions: Session[]): Record<Book, number> {
   return { with_wti: firstResult('with_wti'), without_wti: firstResult('without_wti') };
 }
 
+function ledgerAmount(value: string, field: string): number {
+  const amount = Number(value);
+  if (typeof value !== 'string' || !value.trim() || !Number.isFinite(amount)) {
+    throw new Error('Invalid paper ledger amount for ' + field);
+  }
+  return amount;
+}
+
+export function portfolioReturns(feed: TrackRecord, index: number, book: Book, firstResult: number):
+  { daily: number | null; cumulative: number | null } {
+  if (index < firstResult) return { daily: null, cumulative: null };
+  const account = feed.sessions[index].books[book];
+  const previousEquity = ledgerAmount(feed.sessions[index - 1].books[book].equity_usd, 'prior equity');
+  const capital = ledgerAmount(feed.reference_capital_usd, 'opening capital');
+  if (capital <= 0) throw new Error('Opening capital must be positive.');
+  const dailyPnl = ledgerAmount(account.daily_pnl_usd, 'daily P&L');
+  const cumulativePnl = ledgerAmount(account.cumulative_pnl_usd, 'cumulative P&L');
+  const daily = previousEquity === 0 ? null : dailyPnl / previousEquity * 100;
+  const cumulative = cumulativePnl / capital * 100;
+  if ((daily !== null && !Number.isFinite(daily)) || !Number.isFinite(cumulative)) {
+    throw new Error('Calculated paper portfolio return is outside the supported range.');
+  }
+  return { daily, cumulative };
+}
+
 export function paperStatus(session: Session, book: Book, hasResult: boolean): string | null {
   if (hasResult) return null;
   if (hasPosition(session.books[book].positions)) return 'First fill recorded, awaiting first result.';

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import Icon from '../../../../components/Icon.astro';
 import ReverseCarryChart from '../../../../components/ReverseCarryChart.astro';
-import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, type TrackRecord } from '../../../../lib/reverse-carry';
+import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, portfolioReturns, type Book, type TrackRecord } from '../../../../lib/reverse-carry';
 
 const dataPath = '/data/reverse-carry/track-record.json';
 const feed: TrackRecord = JSON.parse(await readFile(resolve('public', dataPath.slice(1)), 'utf8'));
@@ -15,6 +15,23 @@ if (feed.schema !== 'reverse-carry-public-v1' || !latest || latest.session !== f
 const history = [...feed.sessions].reverse();
 const firstResults = firstResultIndices(feed.sessions);
 const latestIndex = feed.sessions.length - 1;
+function performance(index: number, book: Book) {
+  const session = feed.sessions[index];
+  const account = session.books[book];
+  const status = paperStatus(session, book, index >= firstResults[book]);
+  const returns = portfolioReturns(feed, index, book, firstResults[book]);
+  const missingReturn = status ? 'Pending' : 'Unavailable';
+  const formatReturn = (value: number | null) => value === null ? missingReturn : percent(value);
+  return {
+    account, status,
+    dailyPnl: status ? 'Pending' : usd(account.daily_pnl_usd),
+    dailyReturn: formatReturn(returns.daily),
+    cumulativePnl: status ? 'Pending' : usd(account.cumulative_pnl_usd),
+    cumulativeReturn: formatReturn(returns.cumulative),
+    drawdown: status ? 'Pending' : percent(account.drawdown_pct),
+    maxDrawdown: status ? 'Pending' : percent(account.max_drawdown_pct),
+  };
+}
 const signal = latest.signal;
 const description = 'Follow two forward-tested energy futures portfolios with and without WTI. Compare timestamped signals, paper fills, daily P&L and drawdowns.';
 const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal'], ['journal','Daily ledger'], ['method','Trading rule']];
@@ -45,19 +62,19 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
       <p class="context">Each book starts with $1 million in simulated equity. Trading costs and collateral interest are zero. All amounts are in US dollars.</p>
       <div class="book-grid">
         {books.map((book,i) => {
-          const a = latest.books[book.id];
-          const status = paperStatus(latest, book.id, latestIndex >= firstResults[book.id]);
+          const p = performance(latestIndex, book.id);
+          const {account: a, status} = p;
           return <section class:list={['book', { 'book--second': i === 1 }]} aria-labelledby={'name-' + book.id}>
             <h3 id={'name-' + book.id}>{book.name}</h3><p class="universe">{book.markets}</p>
             {status && <p class="paper-status">{status}</p>}
             <dl class="metrics">
               <div class="equity"><dt>{latestIndex === 0 ? 'Opening balance' : 'Portfolio equity'}</dt><dd>{usd(a.equity_usd)}</dd></div>
-              {status ? <div class="pending-performance"><dt>Trading performance</dt><dd>Pending</dd></div> : <>
-                <div><dt>Daily P&amp;L</dt><dd>{usd(a.daily_pnl_usd)}</dd></div>
-                <div><dt>Cumulative P&amp;L</dt><dd>{usd(a.cumulative_pnl_usd)}</dd></div>
-                <div><dt>Current drawdown</dt><dd>{percent(a.drawdown_pct)}</dd></div>
-                <div><dt>Max drawdown</dt><dd>{percent(a.max_drawdown_pct)}</dd></div>
-              </>}
+              <div><dt>Daily P&amp;L</dt><dd>{p.dailyPnl}</dd></div>
+              <div><dt>Daily return</dt><dd>{p.dailyReturn}</dd></div>
+              <div><dt>Cumulative P&amp;L</dt><dd>{p.cumulativePnl}</dd></div>
+              <div><dt>Cumulative return</dt><dd>{p.cumulativeReturn}</dd></div>
+              <div><dt>Current drawdown</dt><dd>{p.drawdown}</dd></div>
+              <div><dt>Max drawdown</dt><dd>{p.maxDrawdown}</dd></div>
             </dl>
             <div class="holdings">
               <strong>Held after settlement</strong>
@@ -99,9 +116,7 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
       <div class="sessions">
         {history.map((s,index) => {
           const sessionIndex = latestIndex - index;
-          const rows = books.map(({id, name}) => ({
-            id, name, account: s.books[id], status: paperStatus(s, id, sessionIndex >= firstResults[id]),
-          }));
+          const rows = books.map(({id, name}) => ({name, ...performance(sessionIndex, id)}));
           const fills = rows.reduce((sum, row) => sum + row.account.trades.length, 0);
           const sharedStatus = rows[0].status === rows[1].status ? rows[0].status : null;
           return <details open={index === 0} id={'session-' + s.session}>
@@ -110,15 +125,14 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
             <h3>Balances and trading performance</h3>
             <div class="table-scroll" tabindex="0" role="region" aria-label={'Balances and trading performance on ' + s.session}>
               <table>
-                <caption class="visually-hidden">Dollar results and percentage drawdowns on {day(s.session)}</caption>
-                <thead><tr><th scope="col">Portfolio</th><th scope="col">Daily P&amp;L</th><th scope="col">Cumulative P&amp;L</th><th scope="col">Equity</th><th scope="col">Drawdown</th><th scope="col">Max drawdown</th></tr></thead>
-                <tbody>{rows.map(({name, account, status}) => <tr>
-                  <th scope="row">{name}{status && <small>{status}</small>}</th>
-                  <td>{status ? 'Pending' : usd(account.daily_pnl_usd)}</td>
-                  <td>{status ? 'Pending' : usd(account.cumulative_pnl_usd)}</td>
-                  <td>{usd(account.equity_usd)}</td>
-                  <td>{status ? 'Pending' : percent(account.drawdown_pct)}</td>
-                  <td>{status ? 'Pending' : percent(account.max_drawdown_pct)}</td>
+                <caption class="visually-hidden">Dollar P&amp;L, percentage returns, equity and drawdowns on {day(s.session)}</caption>
+                <thead><tr><th scope="col">Portfolio</th><th scope="col">Daily P&amp;L</th><th scope="col">Daily return</th><th scope="col">Cumulative P&amp;L</th><th scope="col">Cumulative return</th><th scope="col">Equity</th><th scope="col">Drawdown</th><th scope="col">Max drawdown</th></tr></thead>
+                <tbody>{rows.map(p => <tr>
+                  <th scope="row">{p.name}{p.status && <small>{p.status}</small>}</th>
+                  <td>{p.dailyPnl}</td><td>{p.dailyReturn}</td>
+                  <td>{p.cumulativePnl}</td><td>{p.cumulativeReturn}</td>
+                  <td>{usd(p.account.equity_usd)}</td>
+                  <td>{p.drawdown}</td><td>{p.maxDrawdown}</td>
                 </tr>)}</tbody>
               </table>
             </div>
@@ -153,6 +167,7 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
         <div><h3>Buy the lowest, sell the highest</h3><p>The three-market book ranks WTI, natural gas and gasoline. The two-market book ranks gas and gasoline. The lowest score goes long, the highest goes short and an intermediate score stays flat. Ties share that side equally. An all-way tie or an unavailable ratio leaves the book flat.</p></div>
         <div><h3>Size and timestamp the trade</h3><p>Each side targets $500,000 of exposure using fixed starting capital. We divide by the eligible nearby contract’s signal-day settlement and contract multiplier, truncating fractional lots to eight decimal places. Positions roll into the next eligible delivery month as contracts approach expiry.</p></div>
         <div><h3>Fill, then measure</h3><p>A signal recorded before the next pricing window can fill at that session’s settlement. A missed signal carries existing holdings forward. Daily P&amp;L uses contracts held entering the session and the change in each contract’s settlement. Drawdown measures the fall from the portfolio’s highest recorded equity.</p></div>
+        <div><h3>Calculate portfolio returns</h3><p>Daily return is the day’s P&amp;L divided by the previous settlement’s portfolio equity. Cumulative return is total P&amp;L divided by the $1 million opening balance. Both are percentages for the actual paper holding period and start at the first settlement after a position opens.</p></div>
       </div>
     </section>
     <footer class="source-bar"><strong>Sources</strong><span>Model signals and account values come from the <a href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
@@ -184,7 +199,6 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
   .book h3 { font-size:1.45rem; }
   .universe { color:var(--muted); font-size:var(--text-sm); margin-top:.2rem; min-height:1.35em; }
   .paper-status { margin-top:.55rem; font-size:var(--text-sm); font-weight:550; }
-  .pending-performance { grid-column:span 2; }
   .metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem 1rem; margin-top:1.2rem; }
   .metrics .equity { grid-column:span 2; padding-bottom:.85rem; border-bottom:1px solid var(--line); }
   .metrics dt,.holdings strong,.legend,.source-bar,.subtext { color:var(--muted); font-size:var(--text-xs); }

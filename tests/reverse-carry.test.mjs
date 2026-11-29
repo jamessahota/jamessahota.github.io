@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { firstResultIndices, paperStatus } from '../src/lib/reverse-carry.ts';
+import { firstResultIndices, paperStatus, portfolioReturns } from '../src/lib/reverse-carry.ts';
 
 const root = new URL('../dist/', import.meta.url);
 const path = 'projects/ai-commodities-research/reverse-carry/';
@@ -67,6 +67,72 @@ test('each portfolio earns its first result only after holding exposure across a
   assert.equal(paperStatus(tuesday, 'with_wti', true), null);
   assert.equal(paperStatus(tuesday, 'without_wti', false), 'First fill recorded, awaiting first result.');
   assert.deepEqual(firstResultIndices([launch, monday, tuesday, wednesday]), { with_wti: 2, without_wti: 3 });
+});
+
+test('daily returns use prior book equity and cumulative returns use opening capital', () => {
+  const account = (daily, cumulative, equity) => ({
+    daily_pnl_usd: String(daily), cumulative_pnl_usd: String(cumulative), equity_usd: String(equity),
+  });
+  const session = (withWti, withoutWti) => ({ books: { with_wti: withWti, without_wti: withoutWti } });
+  const feed = {
+    reference_capital_usd: '1000',
+    sessions: [
+      session(account(0, 0, 1000), account(0, 0, 1000)),
+      session(account(0, 0, 1000), account(0, 0, 1000)),
+      session(account(250, 250, 1250), account(-250, -250, 750)),
+      session(account(125, 375, 1375), account(-75, -325, 675)),
+      session(account(0, 375, 1375), account(0, -325, 675)),
+    ],
+  };
+  const pending = { daily: null, cumulative: null };
+  for (const book of books) {
+    assert.deepEqual(portfolioReturns(feed, 0, book, 2), pending);
+    assert.deepEqual(portfolioReturns(feed, 1, book, 2), pending);
+  }
+  assert.deepEqual(portfolioReturns(feed, 2, 'with_wti', 2), { daily: 25, cumulative: 25 });
+  assert.deepEqual(portfolioReturns(feed, 2, 'without_wti', Infinity), pending);
+  assert.deepEqual(portfolioReturns(feed, 3, 'with_wti', 2), { daily: 10, cumulative: 37.5 });
+  assert.deepEqual(portfolioReturns(feed, 3, 'without_wti', 2), { daily: -10, cumulative: -32.5 });
+  assert.deepEqual(portfolioReturns(feed, 4, 'without_wti', 2), { daily: 0, cumulative: -32.5 });
+  const zeroEquity = { ...feed, sessions: [
+    ...feed.sessions,
+    session(account(-1375, -1000, 0), account(0, -325, 675)),
+    session(account(100, -900, 100), account(0, -325, 675)),
+  ] };
+  assert.deepEqual(portfolioReturns(zeroEquity, 6, 'with_wti', 2), { daily: null, cumulative: -90 });
+});
+
+test('ledger and latest summary display each book’s eligible daily and cumulative returns', () => {
+  const first = firstResultIndices(record.sessions);
+  const numberFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const cells = (html, element) => [...html.matchAll(new RegExp('<' + element + '\\b[^>]*>([\\s\\S]*?)</' + element + '>', 'g'))].map(m => visible(m[1]).trim());
+  for (const [index, session] of record.sessions.entries()) {
+    const archive = page.match(new RegExp('<details\\b[^>]*id="session-' + session.session + '"[^>]*>([\\s\\S]*?)</details>'))?.[1];
+    assert.ok(archive);
+    const headings = cells(archive.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/)[1], 'th');
+    for (const book of books) {
+      const name = book === 'with_wti' ? 'With WTI' : 'Without WTI';
+      const row = [...archive.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].find(m => cells(m[1], 'th')[0]?.startsWith(name));
+      assert.ok(row);
+      const amounts = cells(row[1], 'td');
+      const account = session.books[book];
+      const pending = index < first[book];
+      const prior = Number(record.sessions[index - 1]?.books[book].equity_usd);
+      const daily = Number(account.daily_pnl_usd) / prior;
+      const cumulative = Number(account.cumulative_pnl_usd) / Number(record.reference_capital_usd);
+      for (const [label, result] of [['Daily return', daily], ['Cumulative return', cumulative]]) {
+        const column = headings.findIndex(text => text.startsWith(label));
+        assert.ok(column > 0, 'Missing ' + label + ' table column');
+        const expected = pending ? 'Pending' : Number.isFinite(result) ? numberFormat.format(result * 100) + '%' : 'Unavailable';
+        assert.equal(amounts[column - 1].replace(/^\+/, ''), expected, session.session + ' ' + name + ' ' + label);
+        if (index === record.sessions.length - 1) {
+          const card = page.match(new RegExp('aria-labelledby="name-' + book + '"[^>]*>([\\s\\S]*?)</section>'))[1];
+          const value = visible(card.match(new RegExp('<dt\\b[^>]*>' + label + '[^<]*</dt>\\s*<dd\\b[^>]*>([\\s\\S]*?)</dd>'))[1]).trim();
+          assert.equal(value.replace(/^\+/, ''), expected);
+        }
+      }
+    }
+  }
 });
 
 test('the project, sitemap, public download and rendered tracker use the same record', () => {
