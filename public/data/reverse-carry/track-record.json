@@ -1,8 +1,8 @@
 {
   "schema": "reverse-carry-public-v1",
   "inception_session": "2026-11-27",
-  "as_of_session": "2026-11-27",
-  "updated_at_utc": "2026-11-28T01:43:16.459012+00:00",
+  "as_of_session": "2026-11-30",
+  "updated_at_utc": "2026-12-01T02:28:03.643976+00:00",
   "reference_capital_usd": "1000000",
   "transaction_cost_usd": "0",
   "collateral_income_usd": "0",
@@ -92,6 +92,135 @@
             "positions": {
               "NGF27": "-14.32254368",
               "RBF27": "4.87300937"
+            }
+          }
+        }
+      }
+    },
+    {
+      "session": "2026-11-30",
+      "event_sha256": "b861bbbf3d42ca3e78dde6d0935c4a2e003d0dbc25af88c091857a71c6aa16a3",
+      "settlement_at_utc": "2026-11-30T19:30:00+00:00",
+      "processed_at_utc": "2026-12-01T02:28:03.643976+00:00",
+      "books": {
+        "with_wti": {
+          "entry_status": "settled_instructions",
+          "positions": {
+            "NGF27": "-14.32254368",
+            "RBF27": "4.87300937"
+          },
+          "daily_market_pnl_usd": {
+            "CL": "0",
+            "NG": "0",
+            "RB": "0"
+          },
+          "daily_pnl_usd": "0",
+          "cumulative_pnl_usd": "0",
+          "equity_usd": "1000000",
+          "peak_equity_usd": "1000000",
+          "drawdown_pct": "0",
+          "max_drawdown_pct": "0",
+          "trades": [
+            {
+              "ticker": "NGF27",
+              "signed_quantity": "-14.32254368",
+              "before": "0",
+              "after": "-14.32254368",
+              "filled_at_utc": "2026-11-30T19:30:00+00:00",
+              "signal_recorded_at_utc": "2026-11-28T01:43:16.459012+00:00"
+            },
+            {
+              "ticker": "RBF27",
+              "signed_quantity": "4.87300937",
+              "before": "0",
+              "after": "4.87300937",
+              "filled_at_utc": "2026-11-30T19:30:00+00:00",
+              "signal_recorded_at_utc": "2026-11-28T01:43:16.459012+00:00"
+            }
+          ]
+        },
+        "without_wti": {
+          "entry_status": "settled_instructions",
+          "positions": {
+            "NGF27": "-14.32254368",
+            "RBF27": "4.87300937"
+          },
+          "daily_market_pnl_usd": {
+            "NG": "0",
+            "RB": "0"
+          },
+          "daily_pnl_usd": "0",
+          "cumulative_pnl_usd": "0",
+          "equity_usd": "1000000",
+          "peak_equity_usd": "1000000",
+          "drawdown_pct": "0",
+          "max_drawdown_pct": "0",
+          "trades": [
+            {
+              "ticker": "NGF27",
+              "signed_quantity": "-14.32254368",
+              "before": "0",
+              "after": "-14.32254368",
+              "filled_at_utc": "2026-11-30T19:30:00+00:00",
+              "signal_recorded_at_utc": "2026-11-28T01:43:16.459012+00:00"
+            },
+            {
+              "ticker": "RBF27",
+              "signed_quantity": "4.87300937",
+              "before": "0",
+              "after": "4.87300937",
+              "filled_at_utc": "2026-11-30T19:30:00+00:00",
+              "signal_recorded_at_utc": "2026-11-28T01:43:16.459012+00:00"
+            }
+          ]
+        }
+      },
+      "signal": {
+        "status": "recorded",
+        "recorded_at_utc": "2026-12-01T02:28:03.643976+00:00",
+        "for_session": "2026-12-01",
+        "settlement_at_utc": "2026-12-01T19:30:00+00:00",
+        "deadline_utc": "2026-12-01T19:28:00+00:00",
+        "curves": {
+          "CL": {
+            "near": "CLF27",
+            "deferred": "CLG27",
+            "trade_contract": "CLF27",
+            "annualized_carry": "0.14644231556538115123229345779087857201342831409137"
+          },
+          "NG": {
+            "near": "NGF27",
+            "deferred": "NGG27",
+            "trade_contract": "NGF27",
+            "annualized_carry": "1.5643872978764854860705240600038963569062926164041"
+          },
+          "RB": {
+            "near": "RBF27",
+            "deferred": "RBG27",
+            "trade_contract": "RBF27",
+            "annualized_carry": "-0.019755302026805680183452263954763634291899898873316"
+          }
+        },
+        "books": {
+          "with_wti": {
+            "weights": {
+              "CL": "0",
+              "NG": "-0.5",
+              "RB": "0.5"
+            },
+            "positions": {
+              "NGF27": "-14.77978125",
+              "RBF27": "4.92502147"
+            }
+          },
+          "without_wti": {
+            "weights": {
+              "NG": "-0.5",
+              "RB": "0.5"
+            },
+            "positions": {
+              "NGF27": "-14.77978125",
+              "RBF27": "4.92502147"
             }
           }
         }
