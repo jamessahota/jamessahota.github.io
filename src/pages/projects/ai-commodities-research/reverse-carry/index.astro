@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import Icon from '../../../../components/Icon.astro';
 import ReverseCarryChart from '../../../../components/ReverseCarryChart.astro';
-import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, portfolioReturns, type Book, type TrackRecord } from '../../../../lib/reverse-carry';
+import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, portfolioReturns, samePositions, dailyAttribution, sameAttribution, attributionMarkets, type Book, type Session, type TrackRecord } from '../../../../lib/reverse-carry';
 
 const dataPath = '/data/reverse-carry/track-record.json';
 const feed: TrackRecord = JSON.parse(await readFile(resolve('public', dataPath.slice(1)), 'utf8'));
@@ -33,8 +33,34 @@ function performance(index: number, book: Book) {
   };
 }
 const signal = latest.signal;
+const matchingHoldings = (s: Session) => samePositions(s.books.with_wti.positions, s.books.without_wti.positions);
+const matchedThroughout = feed.sessions.every(matchingHoldings);
+const anyPositions = feed.sessions.some(s => !samePositions(s.books.with_wti.positions, {}));
+const holdingsNote = matchedThroughout && anyPositions
+  ? 'Both portfolios have held the same positions through ' + day(latest.session) + '.'
+  : matchedThroughout ? 'Both portfolios are awaiting their first position.'
+  : matchingHoldings(latest) ? 'Both portfolios held the same positions at the ' + day(latest.session) + ' settlement.' : null;
+function matchingPerformance(s: Session, index: number) {
+  const a = s.books.with_wti, b = s.books.without_wti;
+  const fields = ['daily_pnl_usd', 'cumulative_pnl_usd', 'equity_usd', 'drawdown_pct', 'max_drawdown_pct'] as const;
+  return fields.every(k => a[k] === b[k]) &&
+    feed.sessions[index - 1]?.books.with_wti.equity_usd === feed.sessions[index - 1]?.books.without_wti.equity_usd &&
+    paperStatus(s, 'with_wti', index >= firstResults.with_wti) === paperStatus(s, 'without_wti', index >= firstResults.without_wti);
+}
+function matchingTargets(s: Session) {
+  const targets = s.signal.books;
+  return !!targets.with_wti && !!targets.without_wti && samePositions(targets.with_wti.positions, targets.without_wti.positions);
+}
+const sharedCard = matchingHoldings(latest) && matchingPerformance(latest, latestIndex);
+const sharedTargets = matchingTargets(latest);
+const charts = [
+  {title:'Equity over time', metric:'equity_usd'},
+  {title:'Drawdown from peak', metric:'drawdown_pct'},
+] as const;
+const chartMatches = (metric: typeof charts[number]['metric']) => (metric === 'equity_usd' || firstResults.with_wti === firstResults.without_wti)
+  && feed.sessions.every(s => s.books.with_wti[metric] === s.books.without_wti[metric]);
 const description = 'Follow two forward-tested energy futures portfolios with and without WTI. Compare timestamped signals, paper fills, daily P&L and drawdowns.';
-const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal'], ['journal','Daily ledger'], ['method','Trading rule']];
+const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'], ['journal','Daily ledger'], ['method','Trading rule']];
 ---
 <BaseLayout title="Reverse carry | Paper trading record" description={description} ogType="article">
   <article class="record container" data-as-of={feed.as_of_session} data-event-sha256={latest.event_sha256}>
@@ -58,13 +84,21 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
     </header>
 
     <section id="portfolios" class="block" aria-labelledby="portfolio-heading">
-      <h2 id="portfolio-heading">Portfolio comparison</h2>
+      <div class="section-line">
+        <h2 id="portfolio-heading">Portfolio performance</h2>
+        <label class="compare-control" for="compare-without-wti">
+          <input type="checkbox" id="compare-without-wti" aria-controls="portfolio-results latest-signal journal" />
+          Compare without WTI
+        </label>
+      </div>
       <p class="context">Each book starts with $1 million in simulated equity. Trading costs and collateral interest are zero. All amounts are in US dollars.</p>
+      {holdingsNote && <p class="comparison-note" data-compare-only>{holdingsNote}</p>}
+      <div id="portfolio-results">
       <div class="book-grid">
-        {books.map((book,i) => {
+        {(sharedCard ? books.slice(0,1) : books).map((book,i) => {
           const p = performance(latestIndex, book.id);
           const {account: a, status} = p;
-          return <section class:list={['book', { 'book--second': i === 1 }]} aria-labelledby={'name-' + book.id}>
+          return <section class:list={['book', { 'book--second': i === 1 }]} data-compare-only={i === 1 || undefined} aria-labelledby={'name-' + book.id}>
             <h3 id={'name-' + book.id}>{book.name}</h3><p class="universe">{book.markets}</p>
             {status && <p class="paper-status">{status}</p>}
             <dl class="metrics">
@@ -76,17 +110,20 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
               <div><dt>Current drawdown</dt><dd>{p.drawdown}</dd></div>
               <div><dt>Max drawdown</dt><dd>{p.maxDrawdown}</dd></div>
             </dl>
-            <div class="holdings">
+            {(i === 0 || !matchingHoldings(latest)) && <div class="holdings">
               <strong>Held after settlement</strong>
               {Object.keys(a.positions).length ? <ul>{Object.entries(a.positions).map(([ticker, qty]) => <li>{direction(qty)} {quantity(qty)} <b>{ticker}</b></li>)}</ul> : <span>Flat · 0 contracts</span>}
-            </div>
+            </div>}
           </section>;
         })}
       </div>
-      <div class="legend"><span><i></i>With WTI</span><span><i></i>Without WTI</span></div>
+      {!charts.every(c => chartMatches(c.metric)) && <div class="legend" data-compare-only><span><i></i>With WTI</span><span><i></i>Without WTI</span></div>}
       <div class="plots">
-        <ReverseCarryChart title="Equity over time" metric="equity_usd" sessions={feed.sessions} firstResults={firstResults} />
-        <ReverseCarryChart title="Drawdown from peak" metric="drawdown_pct" sessions={feed.sessions} firstResults={firstResults} />
+        {charts.map(c => chartMatches(c.metric)
+          ? <ReverseCarryChart {...c} sessions={feed.sessions} firstResults={firstResults} />
+          : <><div data-primary-only><ReverseCarryChart {...c} sessions={feed.sessions} firstResults={firstResults} /></div>
+              <div data-compare-only><ReverseCarryChart {...c} compare sessions={feed.sessions} firstResults={firstResults} /></div></>)}
+      </div>
       </div>
     </section>
     <section id="latest-signal" class="block" aria-labelledby="signal-heading">
@@ -96,13 +133,14 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
         <div class="table-scroll" tabindex="0" role="region" aria-label="Latest market rankings and target contracts">
           <table>
             <caption class="visually-hidden">Latest annualised carry scores and target holdings for each portfolio</caption>
-            <thead><tr><th scope="col">Market</th><th scope="col">Curve pair</th><th scope="col">Annualised carry</th><th scope="col">With WTI target</th><th scope="col">Without WTI target</th></tr></thead>
+            <thead><tr><th scope="col">Market</th><th scope="col">Curve pair</th><th scope="col">Annualised carry</th><th scope="col">{sharedTargets
+              ? <><span data-primary-only>With WTI target</span><span data-compare-only>Target contracts</span></> : 'With WTI target'}</th>{!sharedTargets && <th scope="col" data-compare-only>Without WTI target</th>}</tr></thead>
             <tbody>{Object.entries(signal.curves).sort(([,a],[,b]) => Number(a.annualized_carry ?? Infinity) - Number(b.annualized_carry ?? Infinity)).map(([root,c]) =>
               <tr><th scope="row">{markets[root]}<small>{c.trade_contract}</small></th><td>{c.near} / {c.deferred}</td><td>{c.annualized_carry === null ? 'Unavailable' : percent(Number(c.annualized_carry) * 100)}</td>
-                {books.map(book => {
+                {(sharedTargets ? books.slice(0,1) : books).map(book => {
                   const target = signal.books[book.id];
                   const qty = target?.positions[c.trade_contract] ?? '0';
-                  return <td>{target && Object.hasOwn(target.weights, root) ? <span class:list={['side',{ active:Number(qty) !== 0 }]}>{direction(qty)}{Number(qty) !== 0 && ' ' + quantity(qty)}</span> : 'Outside portfolio'}</td>;
+                  return <td data-compare-only={book.id === 'without_wti' || undefined}>{target && Object.hasOwn(target.weights, root) ? <span class:list={['side',{ active:Number(qty) !== 0 }]}>{direction(qty)}{Number(qty) !== 0 && ' ' + quantity(qty)}</span> : 'Outside portfolio'}</td>;
                 })}
               </tr>)}</tbody>
           </table>
@@ -116,19 +154,26 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
       <div class="sessions">
         {history.map((s,index) => {
           const sessionIndex = latestIndex - index;
-          const rows = books.map(({id, name}) => ({name, ...performance(sessionIndex, id)}));
-          const fills = rows.reduce((sum, row) => sum + row.account.trades.length, 0);
-          const sharedStatus = rows[0].status === rows[1].status ? rows[0].status : null;
+          const rows = books.map(({id, name}) => ({id, name, ...performance(sessionIndex, id)}));
+          const sharedPerformance = matchingPerformance(s, sessionIndex);
+          const sharedFills = JSON.stringify(s.books.with_wti.trades) === JSON.stringify(s.books.without_wti.trades)
+            && s.books.with_wti.entry_status === s.books.without_wti.entry_status;
+          const sharedNext = matchingTargets(s);
+          const heldSame = sessionIndex === 0 || matchingHoldings(feed.sessions[sessionIndex - 1]);
+          const sharedAmounts = heldSame && sameAttribution(s, !rows[0].status, !rows[1].status);
+          const amounts = rows.map(p => dailyAttribution(s, p.id, !p.status));
+          const summary = (p: typeof rows[number]) => p.status ?? (p.account.trades.length === 1 ? '1 paper fill' : p.account.trades.length + ' paper fills');
           return <details open={index === 0} id={'session-' + s.session}>
-          <summary><strong><time datetime={s.session}>{day(s.session)}</time></strong><span>{sharedStatus ?? (fills + (fills === 1 ? ' paper fill' : ' paper fills') + ' across both books')}</span></summary>
+          <summary><strong><time datetime={s.session}>{day(s.session)}</time></strong><span>{summary(rows[0])}</span>
+            {summary(rows[0]) !== summary(rows[1]) && <span data-compare-only>Without WTI · {summary(rows[1])}</span>}</summary>
           <div class="session-body">
             <h3>Balances and trading performance</h3>
             <div class="table-scroll" tabindex="0" role="region" aria-label={'Balances and trading performance on ' + s.session}>
               <table>
                 <caption class="visually-hidden">Dollar P&amp;L, percentage returns, equity and drawdowns on {day(s.session)}</caption>
                 <thead><tr><th scope="col">Portfolio</th><th scope="col">Daily P&amp;L</th><th scope="col">Daily return</th><th scope="col">Cumulative P&amp;L</th><th scope="col">Cumulative return</th><th scope="col">Equity</th><th scope="col">Drawdown</th><th scope="col">Max drawdown</th></tr></thead>
-                <tbody>{rows.map(p => <tr>
-                  <th scope="row">{p.name}{p.status && <small>{p.status}</small>}</th>
+                <tbody>{(sharedPerformance ? rows.slice(0,1) : rows).map(p => <tr data-compare-only={p.id === 'without_wti' || undefined}>
+                  <th scope="row">{sharedPerformance ? <><span data-primary-only>{p.name}</span><span data-compare-only>Both portfolios</span></> : p.name}{p.status && <small>{p.status}</small>}</th>
                   <td>{p.dailyPnl}</td><td>{p.dailyReturn}</td>
                   <td>{p.cumulativePnl}</td><td>{p.cumulativeReturn}</td>
                   <td>{usd(p.account.equity_usd)}</td>
@@ -136,9 +181,23 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
                 </tr>)}</tbody>
               </table>
             </div>
+            <h3>Daily P&amp;L by market</h3>
+            <div class="table-scroll attribution" tabindex="0" role="region" aria-label={'Daily P&L by market on ' + s.session}>
+              <table>
+                <caption class="visually-hidden">Settlement-to-settlement P&amp;L by market on {day(s.session)}</caption>
+                <thead><tr><th scope="col">Market</th><th scope="col">{sharedAmounts
+                  ? <><span data-primary-only>With WTI</span><span data-compare-only>Both portfolios</span></> : 'With WTI'}</th>
+                  {!sharedAmounts && <th scope="col" data-compare-only>Without WTI</th>}</tr></thead>
+                <tbody>{attributionMarkets.map(root => <tr data-market={root}>
+                  <th scope="row">{markets[root]}{root === 'CL' && sharedAmounts && <small data-compare-only>Excluded from the portfolio without WTI</small>}</th>
+                  <td data-book="with_wti">{amounts[0][root]}</td>
+                  {!sharedAmounts && <td data-book="without_wti" data-compare-only>{amounts[1][root]}</td>}
+                </tr>)}</tbody>
+              </table>
+            </div>
             <div class="session-columns">
               <div><h3>Paper fills</h3><p class="subtext">Settlement <time datetime={s.settlement_at_utc}>{timestamp(s.settlement_at_utc)}</time></p>
-                {books.map(b => <div class="book-entry"><h4>{b.name}</h4>
+                {(sharedFills ? books.slice(0,1) : books).map(b => <div class="book-entry" data-compare-only={b.id === 'without_wti' || undefined}>{!sharedFills && <h4 data-compare-only>{b.name}</h4>}
                   {s.books[b.id].trades.length ? <ul class="entries">{s.books[b.id].trades.map(t =>
                     <li><strong>{Number(t.signed_quantity) > 0 ? 'Buy' : 'Sell'} {quantity(t.signed_quantity)} {t.ticker}</strong>
                       <small>Filled <time datetime={t.filled_at_utc}>{timestamp(t.filled_at_utc)}</time></small>
@@ -150,7 +209,7 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
               <div><h3>Next-session targets</h3>
                 {s.signal.status === 'recorded' && s.signal.recorded_at_utc ? <>
                   <p class="subtext">Signal <time datetime={s.signal.recorded_at_utc}>{timestamp(s.signal.recorded_at_utc)}</time><br/>Target settlement <time datetime={s.signal.settlement_at_utc}>{timestamp(s.signal.settlement_at_utc)}</time></p>
-                  {books.map(b => { const p = s.signal.books[b.id]?.positions ?? {}; return <div class="book-entry"><h4>{b.name}</h4>
+                  {(sharedNext ? books.slice(0,1) : books).map(b => { const p = s.signal.books[b.id]?.positions ?? {}; return <div class="book-entry" data-compare-only={b.id === 'without_wti' || undefined}>{!sharedNext && <h4 data-compare-only>{b.name}</h4>}
                     {Object.keys(p).length ? <ul>{Object.entries(p).map(([ticker,q]) => <li>{direction(q)} {quantity(q)} <b>{ticker}</b></li>)}</ul> : <p>Flat · 0 contracts</p>}</div>; })}
                 </> : <p class="subtext">Deadline missed for {day(s.signal.for_session)}. Existing holdings carry forward.</p>}
               </div>
@@ -194,6 +253,16 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
   .context { margin-top:.55rem; font-size:.98rem; }
   .book-grid,.plots,.session-columns { display:grid; gap:1rem; }
   .book-grid { margin-top:1.4rem; }
+  .record:not(:has(#compare-without-wti:checked)) [data-compare-only],
+  .record:has(#compare-without-wti:checked) [data-primary-only] { display:none; }
+  .compare-control { cursor:pointer; display:inline-flex; align-items:center; gap:.55rem; min-height:2.75rem; font-size:.94rem; font-weight:550; }
+  .compare-control input { width:1.15rem; height:1.15rem; margin:0; accent-color:var(--accent-text); }
+  .compare-control:has(input:focus-visible) { outline:2px solid var(--accent-text); outline-offset:3px; }
+  .comparison-note { margin-top:.65rem; font-size:.95rem; }
+  .plots { margin-top:1rem; }
+  .plots>div { min-width:0; }
+  .attribution { max-width:44rem; }
+  .attribution :is(td, th[scope=col]:not(:first-child)) { text-align:right; }
   .book { border:1px solid var(--line); border-top:4px solid var(--accent-text); background:var(--surface); padding:clamp(1rem,2.5vw,1.65rem); min-width:0; }
   .book--second { border-top-color:var(--ink); }
   .book h3 { font-size:1.45rem; }
@@ -240,7 +309,9 @@ const sections = [['portfolios','Portfolios'], ['latest-signal','Latest signal']
   .rules p { margin-top:.4rem; font-size:.92rem; color:var(--ink-2); }
   .source-bar { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .8rem; border-top:1px solid var(--line); padding-top:1rem; margin-top:2rem; }
   @media(min-width:44rem) {
-    .book-grid,.plots,.session-columns { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .plots,.session-columns,.record:has(#compare-without-wti:checked) .book-grid:has(.book--second) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
+    .metrics .equity { grid-column:1/-1; }
     .headline { grid-template-columns:minmax(0,1.6fr) minmax(15rem,.7fr); }
   }
   @media(min-width:65rem) {

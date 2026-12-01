@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { firstResultIndices, paperStatus, portfolioReturns } from '../src/lib/reverse-carry.ts';
+import { dailyAttribution, firstResultIndices, paperStatus, portfolioReturns, sameAttribution, samePositions } from '../src/lib/reverse-carry.ts';
 
 const root = new URL('../dist/', import.meta.url);
 const path = 'projects/ai-commodities-research/reverse-carry/';
@@ -12,14 +12,39 @@ const page = read(path + 'index.html');
 const books = ['with_wti', 'without_wti'];
 
 const visible = (html) => html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+const settlement = (date) => page.match(new RegExp('<details\\b[^>]*id="session-' + date + '"[^>]*>([\\s\\S]*?)</details>'))?.[1];
+const cardFor = (book) => page.match(new RegExp('aria-labelledby="name-' + book + '"[^>]*>([\\s\\S]*?)</section>'))?.[1];
+const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+function equalBalances(session) {
+  const { with_wti: primary, without_wti: comparison } = session.books;
+  return ['daily_pnl_usd', 'cumulative_pnl_usd', 'equity_usd', 'drawdown_pct', 'max_drawdown_pct']
+    .every(field => Number(primary[field]) === Number(comparison[field]));
+}
+
+test('the tracker opens with the WTI portfolio and offers a labelled comparison control', () => {
+  const toggle = page.match(/<input\b[^>]*\bid="compare-without-wti"[^>]*>/)?.[0];
+  assert.ok(toggle);
+  assert.match(toggle, /type="checkbox"/);
+  assert.doesNotMatch(toggle, /\schecked(?:\s|=|>)/);
+  const label = page.match(/<label\b[^>]*for="compare-without-wti"[^>]*>([\s\S]*?)<\/label>/)?.[1];
+  assert.ok(label);
+  assert.match(visible(label), /compare without WTI/i);
+  assert.ok(cardFor('with_wti'));
+  if (record.sessions.some(s => !samePositions(s.books.with_wti.positions, {}))
+      && record.sessions.every(s => samePositions(s.books.with_wti.positions, s.books.without_wti.positions))) {
+    assert.equal((visible(page).match(/(?:same|identical|matching) positions/gi) ?? []).length, 1);
+  }
+});
 
 test('the opening archive distinguishes a signal and opening equity from measured performance', () => {
-  const archive = page.match(/<details\b[^>]*id="session-2026-11-27"[^>]*>([\s\S]*?)<\/details>/)?.[1];
+  const archive = settlement('2026-11-27');
   assert.ok(archive, 'Missing 27 November 2026 archive entry');
   assert.match(visible(archive), /Signal recorded, awaiting first fill\./i);
   const rows = [...archive.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].map(m => visible(m[1]));
   for (const name of ['With WTI', 'Without WTI']) {
-    const row = rows.find(text => text.includes(name));
+    const row = rows.find(text => text.includes(name))
+      ?? (equalBalances(record.sessions[0]) && rows.find(text => text.includes('With WTI')));
     assert.ok(row, 'Missing opening ledger row for ' + name);
     assert.match(row, /\$1,000,000\.00/);
     assert.match(row, /pending/i);
@@ -27,7 +52,7 @@ test('the opening archive distinguishes a signal and opening equity from measure
   }
   if (record.as_of_session === record.inception_session) {
     for (const book of books) {
-      const card = page.match(new RegExp('aria-labelledby="name-' + book + '"[^>]*>([\\s\\S]*?)</section>'))?.[1];
+      const card = cardFor(book) ?? (equalBalances(record.sessions[0]) && cardFor('with_wti'));
       assert.ok(card, 'Missing portfolio summary for ' + book);
       const text = visible(card);
       assert.match(text, /Signal recorded, awaiting first fill\./i);
@@ -69,6 +94,64 @@ test('each portfolio earns its first result only after holding exposure across a
   assert.deepEqual(firstResultIndices([launch, monday, tuesday, wednesday]), { with_wti: 2, without_wti: 3 });
 });
 
+test('position comparisons distinguish tickers and signed quantities across rolls and resizing', () => {
+  assert.ok(samePositions({ NGF27: '-1.000', RBF27: '2', CLF27: '0.0000' }, { RBF27: '2.000', NGF27: '-1' }));
+  assert.equal(samePositions({ NGF27: '-1' }, { NGG27: '-1' }), false);
+  assert.equal(samePositions({ NGF27: '-1' }, { NGF27: '1' }), false);
+  assert.equal(samePositions({ NGF27: '-1.00000001' }, { NGF27: '-1' }), false);
+});
+
+test('attribution uses measured market amounts, distinguishes an excluded market, and reconciles before rounding', () => {
+  const session = structuredClone(record.sessions[0]);
+  const primary = session.books.with_wti;
+  const comparison = session.books.without_wti;
+  primary.daily_market_pnl_usd = { NG: '-3.12', RB: '7.12', CL: '2' };
+  primary.daily_pnl_usd = '6';
+  comparison.daily_market_pnl_usd = { NG: '-3.12', RB: '9.12' };
+  comparison.daily_pnl_usd = '6';
+  assert.deepEqual(dailyAttribution(session, 'with_wti', true), { NG: '-$3.12', RB: '$7.12', CL: '$2.00' });
+  assert.deepEqual(dailyAttribution(session, 'without_wti', false), { NG: 'Pending', RB: 'Pending', CL: 'Outside portfolio' });
+  assert.deepEqual(dailyAttribution(session, 'without_wti', true), { NG: '-$3.12', RB: '$9.12', CL: 'Outside portfolio' });
+  assert.equal(sameAttribution(session, true, true), false, 'Equal totals can have different drivers');
+  primary.daily_market_pnl_usd = { NG: '-3.120', RB: '9.120', CL: '-0.000' };
+  assert.equal(sameAttribution(session, true, true), true);
+  assert.equal(sameAttribution(session, true, false), false);
+  primary.daily_market_pnl_usd.CL = '0.000001';
+  assert.throws(() => dailyAttribution(session, 'with_wti', true));
+  primary.daily_market_pnl_usd.CL = '0';
+  delete primary.daily_market_pnl_usd.NG;
+  assert.throws(() => dailyAttribution(session, 'with_wti', true));
+});
+
+test('the daily market breakdown shows each book’s published contributions only from its first result', () => {
+  const first = firstResultIndices(record.sessions);
+  for (const [index, session] of record.sessions.entries()) {
+    const archive = settlement(session.session);
+    assert.ok(archive);
+    assert.match(visible(archive), /Daily P(?:&amp;|&)L by market/i);
+    for (const market of ['NG', 'RB', 'CL']) {
+      const row = archive.match(new RegExp('<tr\\b[^>]*data-market="' + market + '"[^>]*>([\\s\\S]*?)</tr>'))?.[1];
+      assert.ok(row, 'Missing ' + market + ' on ' + session.session);
+      const valueFor = (book) => {
+        const cell = row.match(new RegExp('<td\\b[^>]*data-book="' + book + '"[^>]*>([\\s\\S]*?)</td>'))?.[1];
+        return cell === undefined ? undefined : visible(cell).trim().replace(/^\+/, '');
+      };
+      const primaryValue = valueFor('with_wti');
+      for (const book of books) {
+        const amount = session.books[book].daily_market_pnl_usd[market];
+        const value = valueFor(book);
+        if (market === 'CL' && book === 'without_wti') {
+          assert.match(value ?? visible(row), /outside portfolio|excluded/i);
+        } else {
+          assert.ok(Object.hasOwn(session.books[book].daily_market_pnl_usd, market));
+          const expected = index < first[book] ? 'Pending' : money.format(Number(amount));
+          assert.equal(value ?? primaryValue, expected, session.session + ' ' + book + ' ' + market);
+        }
+      }
+    }
+  }
+});
+
 test('daily returns use prior book equity and cumulative returns use opening capital', () => {
   const account = (daily, cumulative, equity) => ({
     daily_pnl_usd: String(daily), cumulative_pnl_usd: String(cumulative), equity_usd: String(equity),
@@ -107,12 +190,14 @@ test('ledger and latest summary display each book’s eligible daily and cumulat
   const numberFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cells = (html, element) => [...html.matchAll(new RegExp('<' + element + '\\b[^>]*>([\\s\\S]*?)</' + element + '>', 'g'))].map(m => visible(m[1]).trim());
   for (const [index, session] of record.sessions.entries()) {
-    const archive = page.match(new RegExp('<details\\b[^>]*id="session-' + session.session + '"[^>]*>([\\s\\S]*?)</details>'))?.[1];
+    const archive = settlement(session.session);
     assert.ok(archive);
     const headings = cells(archive.match(/<thead\b[^>]*>([\s\S]*?)<\/thead>/)[1], 'th');
     for (const book of books) {
       const name = book === 'with_wti' ? 'With WTI' : 'Without WTI';
-      const row = [...archive.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)].find(m => cells(m[1], 'th')[0]?.startsWith(name));
+      const tableRows = [...archive.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/g)];
+      const row = tableRows.find(m => cells(m[1], 'th')[0]?.startsWith(name))
+        ?? (equalBalances(session) && tableRows.find(m => cells(m[1], 'th')[0]?.startsWith('With WTI')));
       assert.ok(row);
       const amounts = cells(row[1], 'td');
       const account = session.books[book];
@@ -126,7 +211,7 @@ test('ledger and latest summary display each book’s eligible daily and cumulat
         const expected = pending ? 'Pending' : Number.isFinite(result) ? numberFormat.format(result * 100) + '%' : 'Unavailable';
         assert.equal(amounts[column - 1].replace(/^\+/, ''), expected, session.session + ' ' + name + ' ' + label);
         if (index === record.sessions.length - 1) {
-          const card = page.match(new RegExp('aria-labelledby="name-' + book + '"[^>]*>([\\s\\S]*?)</section>'))[1];
+          const card = cardFor(book) ?? (equalBalances(session) && cardFor('with_wti'));
           const value = visible(card.match(new RegExp('<dt\\b[^>]*>' + label + '[^<]*</dt>\\s*<dd\\b[^>]*>([\\s\\S]*?)</dd>'))[1]).trim();
           assert.equal(value.replace(/^\+/, ''), expected);
         }

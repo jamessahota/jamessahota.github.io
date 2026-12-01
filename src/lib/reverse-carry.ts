@@ -72,6 +72,60 @@ function ledgerAmount(value: string, field: string): number {
   return amount;
 }
 
+// Ledger values are Python Decimal strings, including scientific notation for small amounts.
+// Align the decimal places before adding so even sub-cent differences remain visible to validation.
+function exactSumEquals(values: string[], expected: string): boolean {
+  const amounts = [expected, ...values].map(value => {
+    const parts = typeof value === 'string' && /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(value);
+    if (!parts) throw new Error('Invalid decimal in the paper ledger.');
+    const fraction = parts[3] ?? '';
+    const coefficient = BigInt(parts[1] + parts[2] + fraction);
+    if (coefficient === 0n) return { coefficient, scale: 0 };
+    if (!Number.isFinite(Number(value)) || Number(value) === 0) {
+      throw new Error('Paper ledger amount is outside the supported range.');
+    }
+    return { coefficient, scale: fraction.length - Number(parts[4] ?? 0) };
+  });
+  const scale = Math.max(...amounts.map(amount => amount.scale));
+  const [total, ...terms] = amounts.map(amount => amount.coefficient * 10n ** BigInt(scale - amount.scale));
+  return terms.reduce((sum, term) => sum + term, 0n) === total;
+}
+
+export function samePositions(left: Positions, right: Positions): boolean {
+  const tickers = new Set([...Object.keys(left), ...Object.keys(right)]);
+  return [...tickers].every(ticker => exactSumEquals([left[ticker] ?? '0'], right[ticker] ?? '0'));
+}
+
+export const attributionMarkets = ['NG', 'RB', 'CL'] as const;
+type Market = typeof attributionMarkets[number];
+
+function checkedMarketPnl(session: Session, book: Book) {
+  const account = session.books[book];
+  const amounts = account.daily_market_pnl_usd;
+  const eligible = attributionMarkets.filter(root => root !== 'CL' || book === 'with_wti');
+  if (!amounts || Object.keys(amounts).length !== eligible.length || !eligible.every(root => Object.hasOwn(amounts, root))) {
+    throw new Error('Incomplete or unexpected attribution markets for ' + book + ' on ' + session.session);
+  }
+  if (!exactSumEquals(eligible.map(root => amounts[root]), account.daily_pnl_usd)) {
+    throw new Error('Market attribution does not reconcile to daily P&L for ' + book + ' on ' + session.session);
+  }
+  return amounts;
+}
+
+export function dailyAttribution(session: Session, book: Book, hasResult: boolean): Record<Market, string> {
+  const amounts = hasResult ? checkedMarketPnl(session, book) : null;
+  const display = (root: Market) => amounts ? usd(amounts[root]) : 'Pending';
+  return { NG: display('NG'), RB: display('RB'), CL: book === 'with_wti' ? display('CL') : 'Outside portfolio' };
+}
+
+export function sameAttribution(session: Session, withResult: boolean, withoutResult: boolean): boolean {
+  if (withResult !== withoutResult) return false;
+  if (!withResult) return true;
+  const withWti = checkedMarketPnl(session, 'with_wti');
+  const withoutWti = checkedMarketPnl(session, 'without_wti');
+  return attributionMarkets.every(root => exactSumEquals([withWti[root]], root === 'CL' ? '0' : withoutWti[root]));
+}
+
 export function portfolioReturns(feed: TrackRecord, index: number, book: Book, firstResult: number):
   { daily: number | null; cumulative: number | null } {
   if (index < firstResult) return { daily: null, cumulative: null };

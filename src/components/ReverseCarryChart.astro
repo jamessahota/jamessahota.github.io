@@ -5,10 +5,11 @@ interface Props {
   metric: 'equity_usd' | 'drawdown_pct';
   title: string;
   firstResults: Record<Book, number>;
+  compare?: boolean;
 }
-const { sessions, metric, title, firstResults } = Astro.props;
+const { sessions, metric, title, firstResults, compare = false } = Astro.props;
 const format = metric === 'equity_usd' ? usd : percent;
-const traces = books.map(book => {
+const traces = books.filter(book => compare || book.id === 'with_wti').map(book => {
   const first = metric === 'equity_usd' ? 0 : firstResults[book.id];
   const values = sessions.slice(first).map(s => Number(s.books[book.id][metric]));
   return { ...book, first, values };
@@ -22,7 +23,10 @@ function plot() {
   const high = Math.max(...values);
   const x = (i: number) => dates.length === 1 ? 205 : 9 + (i / (dates.length - 1)) * 392;
   const y = (n: number) => low === high ? 49 : 88 - (n - low) / (high - low) * 78;
-  const series = traces.map(t => {
+  const [primary, comparison] = traces;
+  const overlap = comparison && primary.first === comparison.first
+    && primary.values.every((value, index) => value === comparison.values[index]);
+  const series = (overlap ? [primary] : traces).map(t => {
     const points = t.values.map((v, i) => [x(t.first - first + i), y(v)]);
     return { id: t.id, points, last: points.at(-1) };
   });
@@ -30,18 +34,15 @@ function plot() {
     const last = t.values.at(-1);
     return t.name + ' ' + (last === undefined ? 'pending' : format(last));
   }).join('. ');
-  const [a, b] = traces;
-  const overlap = a.first === b.first && a.values.every((v, i) => v === b.values[i]);
   const pending = traces.find(t => !t.values.length);
-  let caption = overlap ? 'Both portfolios coincide' : 'By settlement session';
-  if (pending) caption = pending.name + ' pending';
-  else if (dates.length === 1 && metric === 'equity_usd') caption = 'Opening balance';
+  const caption = pending ? pending.name + ' pending'
+    : dates.length === 1 && metric === 'equity_usd' ? 'Opening balance' : '';
   return { low, high, flat: low === high, series, description, caption };
 }
 const chart = plot();
 ---
 <figure class="plot">
-  <figcaption><h3>{title}</h3><span>{chart?.caption ?? 'Pending'}</span></figcaption>
+  <figcaption><h3>{title}</h3>{!chart ? <span>Pending</span> : chart.caption && <span>{chart.caption}</span>}</figcaption>
   {chart ? <>
     <div class="chart" role="img" aria-label={title + ' from ' + day(dates[0].session) + ' to ' + day(dates[dates.length - 1].session) + '. ' + chart.description + '. Exact values in the daily ledger.'}>
       <div class:list={['scale', { flat: chart.flat }]}><span>{format(chart.high)}</span>{!chart.flat && <span>{format(chart.low)}</span>}</div>
