@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { dailyAttribution, firstResultIndices, paperStatus, portfolioReturns, sameAttribution, samePositions } from '../src/lib/reverse-carry.ts';
+import { dailyAttribution, day, firstResultIndices, measuredDailyAverages, paperStatus, portfolioReturns, sameAttribution, samePositions } from '../src/lib/reverse-carry.ts';
 
 const root = new URL('../dist/', import.meta.url);
 const path = 'projects/ai-commodities-research/reverse-carry/';
@@ -185,7 +185,20 @@ test('daily returns use prior book equity and cumulative returns use opening cap
   assert.deepEqual(portfolioReturns(zeroEquity, 6, 'with_wti', 2), { daily: null, cumulative: -90 });
 });
 
-test('ledger and latest summary display each book’s eligible daily and cumulative returns', () => {
+test('daily averages exclude pending days, include measured zeros, and use each previous equity for returns', () => {
+  const rows = [[0, 1000], [0, 1000], [200, 1200], [-120, 1080], [0, 1080]];
+  const accounts = rows.map(([daily, equity]) => ({ daily_pnl_usd: String(daily), cumulative_pnl_usd: String(equity - 1000), equity_usd: String(equity) }));
+  const feed = { reference_capital_usd: '1000', sessions: accounts.map(account => ({ books: { with_wti: account } })) };
+  assert.deepEqual(measuredDailyAverages(feed, 'with_wti', Infinity), { count: 0, pnl: null, dailyReturn: null });
+  assert.deepEqual(measuredDailyAverages(feed, 'with_wti', 2), { count: 3, pnl: 80 / 3, dailyReturn: 10 / 3 });
+  feed.sessions.push(
+    { books: { with_wti: { daily_pnl_usd: '-1080', cumulative_pnl_usd: '-1000', equity_usd: '0' } } },
+    { books: { with_wti: { daily_pnl_usd: '50', cumulative_pnl_usd: '-950', equity_usd: '50' } } },
+  );
+  assert.deepEqual(measuredDailyAverages(feed, 'with_wti', 2), { count: 5, pnl: -190, dailyReturn: null });
+});
+
+test('the dated ledger displays each book’s eligible daily and cumulative returns', () => {
   const first = firstResultIndices(record.sessions);
   const numberFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const cells = (html, element) => [...html.matchAll(new RegExp('<' + element + '\\b[^>]*>([\\s\\S]*?)</' + element + '>', 'g'))].map(m => visible(m[1]).trim());
@@ -210,13 +223,40 @@ test('ledger and latest summary display each book’s eligible daily and cumulat
         assert.ok(column > 0, 'Missing ' + label + ' table column');
         const expected = pending ? 'Pending' : Number.isFinite(result) ? numberFormat.format(result * 100) + '%' : 'Unavailable';
         assert.equal(amounts[column - 1].replace(/^\+/, ''), expected, session.session + ' ' + name + ' ' + label);
-        if (index === record.sessions.length - 1) {
-          const card = cardFor(book) ?? (equalBalances(session) && cardFor('with_wti'));
-          const value = visible(card.match(new RegExp('<dt\\b[^>]*>' + label + '[^<]*</dt>\\s*<dd\\b[^>]*>([\\s\\S]*?)</dd>'))[1]).trim();
-          assert.equal(value.replace(/^\+/, ''), expected);
-        }
       }
     }
+  }
+});
+
+test('the summary distinguishes the dated result, averages per measured session, and cumulative performance', () => {
+  const first = firstResultIndices(record.sessions);
+  const latest = record.sessions.at(-1);
+  const numberFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const formatReturn = (fraction) => Number.isFinite(fraction) ? numberFormat.format(100 * fraction) + '%' : 'Unavailable';
+  for (const book of books) {
+    const card = cardFor(book) ?? (equalBalances(latest) && cardFor('with_wti'));
+    assert.ok(card, 'Missing summary for ' + book);
+    const cells = new Map([...card.matchAll(/<dt\b[^>]*>([\s\S]*?)<\/dt>\s*<dd\b[^>]*>([\s\S]*?)<\/dd>/g)]
+      .map(([, label, value]) => [visible(label).replaceAll('&amp;', '&').trim(), visible(value).trim().replace(/^\+/, '')]));
+    const measured = record.sessions.slice(first[book]);
+    const count = measured.length;
+    const amounts = measured.map(s => Number(s.books[book].daily_pnl_usd));
+    const fractions = amounts.map((amount, i) => amount / Number(record.sessions[first[book] + i - 1].books[book].equity_usd));
+    const cumulative = Number(latest.books[book].cumulative_pnl_usd);
+    const total = (values) => values.reduce((sum, value) => sum + value, 0);
+    const date = day(latest.session);
+    const expected = {
+      ['P&L on ' + date]: count ? money.format(amounts.at(-1)) : 'Pending',
+      ['Return on ' + date]: count ? formatReturn(fractions.at(-1)) : 'Pending',
+      'Average daily P&L': count ? money.format(total(amounts) / count) : 'Pending',
+      'Average daily return': count ? formatReturn(total(fractions) / count) : 'Pending',
+      'Cumulative P&L': count ? money.format(cumulative) : 'Pending',
+      'Cumulative return': count ? formatReturn(cumulative / Number(record.reference_capital_usd)) : 'Pending',
+    };
+    for (const [label, expectedValue] of Object.entries(expected)) {
+      assert.equal(cells.get(label), expectedValue, book + ' ' + label);
+    }
+    if (count) assert.match(visible(card), new RegExp('\\b' + count + ' measured (?:sessions?|days?)\\b', 'i'));
   }
 });
 

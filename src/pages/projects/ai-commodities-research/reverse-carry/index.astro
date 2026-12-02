@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import Icon from '../../../../components/Icon.astro';
 import ReverseCarryChart from '../../../../components/ReverseCarryChart.astro';
-import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, portfolioReturns, samePositions, dailyAttribution, sameAttribution, attributionMarkets, type Book, type Session, type TrackRecord } from '../../../../lib/reverse-carry';
+import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, portfolioReturns, measuredDailyAverages, samePositions, dailyAttribution, sameAttribution, attributionMarkets, type Book, type Session, type TrackRecord } from '../../../../lib/reverse-carry';
 
 const dataPath = '/data/reverse-carry/track-record.json';
 const feed: TrackRecord = JSON.parse(await readFile(resolve('public', dataPath.slice(1)), 'utf8'));
@@ -51,7 +51,14 @@ function matchingTargets(s: Session) {
   const targets = s.signal.books;
   return !!targets.with_wti && !!targets.without_wti && samePositions(targets.with_wti.positions, targets.without_wti.positions);
 }
-const sharedCard = matchingHoldings(latest) && matchingPerformance(latest, latestIndex);
+const averages = {
+  with_wti: measuredDailyAverages(feed, 'with_wti', firstResults.with_wti),
+  without_wti: measuredDailyAverages(feed, 'without_wti', firstResults.without_wti),
+};
+const sharedCard = matchingHoldings(latest) && matchingPerformance(latest, latestIndex)
+  && averages.with_wti.count === averages.without_wti.count
+  && averages.with_wti.pnl === averages.without_wti.pnl
+  && averages.with_wti.dailyReturn === averages.without_wti.dailyReturn;
 const sharedTargets = matchingTargets(latest);
 const charts = [
   {title:'Equity over time', metric:'equity_usd'},
@@ -98,18 +105,22 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
         {(sharedCard ? books.slice(0,1) : books).map((book,i) => {
           const p = performance(latestIndex, book.id);
           const {account: a, status} = p;
+          const average = averages[book.id];
           return <section class:list={['book', { 'book--second': i === 1 }]} data-compare-only={i === 1 || undefined} aria-labelledby={'name-' + book.id}>
             <h3 id={'name-' + book.id}>{book.name}</h3><p class="universe">{book.markets}</p>
             {status && <p class="paper-status">{status}</p>}
             <dl class="metrics">
               <div class="equity"><dt>{latestIndex === 0 ? 'Opening balance' : 'Portfolio equity'}</dt><dd>{usd(a.equity_usd)}</dd></div>
-              <div><dt>Daily P&amp;L</dt><dd>{p.dailyPnl}</dd></div>
-              <div><dt>Daily return</dt><dd>{p.dailyReturn}</dd></div>
               <div><dt>Cumulative P&amp;L</dt><dd>{p.cumulativePnl}</dd></div>
               <div><dt>Cumulative return</dt><dd>{p.cumulativeReturn}</dd></div>
+              <div><dt>P&amp;L on {day(latest.session)}</dt><dd>{p.dailyPnl}</dd></div>
+              <div><dt>Return on {day(latest.session)}</dt><dd>{p.dailyReturn}</dd></div>
+              <div><dt>Average daily P&amp;L</dt><dd>{average.pnl === null ? 'Pending' : usd(average.pnl)}</dd></div>
+              <div><dt>Average daily return</dt><dd>{average.dailyReturn === null ? (average.count ? 'Unavailable' : 'Pending') : percent(average.dailyReturn)}</dd></div>
               <div><dt>Current drawdown</dt><dd>{p.drawdown}</dd></div>
               <div><dt>Max drawdown</dt><dd>{p.maxDrawdown}</dd></div>
             </dl>
+            {average.count > 0 && <p class="subtext">Daily averages cover {average.count} measured {average.count === 1 ? 'session' : 'sessions'}.</p>}
             {(i === 0 || !matchingHoldings(latest)) && <div class="holdings">
               <strong>Held after settlement</strong>
               {Object.keys(a.positions).length ? <ul>{Object.entries(a.positions).map(([ticker, qty]) => <li>{direction(qty)} {quantity(qty)} <b>{ticker}</b></li>)}</ul> : <span>Flat · 0 contracts</span>}
@@ -128,6 +139,7 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
     </section>
     <section id="latest-signal" class="block" aria-labelledby="signal-heading">
       <h2 id="signal-heading">Latest signal</h2>
+      <p class="context">We rank the markets once per trading day using their settlement prices. The next session’s settlement is the paper fill price. Morning checks can pick up a delayed settlement and preserve any signal already recorded.</p>
       {signal.status === 'recorded' && signal.recorded_at_utc ? <>
         <p class="context">Recorded <strong><time datetime={signal.recorded_at_utc}>{timestamp(signal.recorded_at_utc)}</time></strong> for the <strong><time datetime={signal.settlement_at_utc}>{timestamp(signal.settlement_at_utc)}</time></strong> paper settlement. The quantities below are target contracts.</p>
         <div class="table-scroll" tabindex="0" role="region" aria-label="Latest market rankings and target contracts">
@@ -226,7 +238,7 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
         <div><h3>Buy the lowest, sell the highest</h3><p>The three-market book ranks WTI, natural gas and gasoline. The two-market book ranks gas and gasoline. The lowest score goes long, the highest goes short and an intermediate score stays flat. Ties share that side equally. An all-way tie or an unavailable ratio leaves the book flat.</p></div>
         <div><h3>Size and timestamp the trade</h3><p>Each side targets $500,000 of exposure using fixed starting capital. We divide by the eligible nearby contract’s signal-day settlement and contract multiplier, truncating fractional lots to eight decimal places. Positions roll into the next eligible delivery month as contracts approach expiry.</p></div>
         <div><h3>Fill, then measure</h3><p>A signal recorded before the next pricing window can fill at that session’s settlement. A missed signal carries existing holdings forward. Daily P&amp;L uses contracts held entering the session and the change in each contract’s settlement. Drawdown measures the fall from the portfolio’s highest recorded equity.</p></div>
-        <div><h3>Calculate portfolio returns</h3><p>Daily return is the day’s P&amp;L divided by the previous settlement’s portfolio equity. Cumulative return is total P&amp;L divided by the $1 million opening balance. Both are percentages for the actual paper holding period and start at the first settlement after a position opens.</p></div>
+        <div><h3>Calculate portfolio returns</h3><p>Each day’s return is its P&amp;L divided by equity at the previous settlement. Daily averages use the arithmetic mean of the measured sessions, starting with the first settlement after a position opens and including measured days with zero P&amp;L. Cumulative return is total P&amp;L divided by the $1 million opening balance.</p></div>
       </div>
     </section>
     <footer class="source-bar"><strong>Sources</strong><span>Model signals and account values come from the <a href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
@@ -263,13 +275,13 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
   .plots>div { min-width:0; }
   .attribution { max-width:44rem; }
   .attribution :is(td, th[scope=col]:not(:first-child)) { text-align:right; }
-  .book { border:1px solid var(--line); border-top:4px solid var(--accent-text); background:var(--surface); padding:clamp(1rem,2.5vw,1.65rem); min-width:0; }
+  .book { container-type:inline-size; border:1px solid var(--line); border-top:4px solid var(--accent-text); background:var(--surface); padding:clamp(1rem,2.5vw,1.65rem); min-width:0; }
   .book--second { border-top-color:var(--ink); }
   .book h3 { font-size:1.45rem; }
   .universe { color:var(--muted); font-size:var(--text-sm); margin-top:.2rem; min-height:1.35em; }
   .paper-status { margin-top:.55rem; font-size:var(--text-sm); font-weight:550; }
   .metrics { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem 1rem; margin-top:1.2rem; }
-  .metrics .equity { grid-column:span 2; padding-bottom:.85rem; border-bottom:1px solid var(--line); }
+  .metrics .equity { grid-column:1/-1; padding-bottom:.85rem; border-bottom:1px solid var(--line); }
   .metrics dt,.holdings strong,.legend,.source-bar,.subtext { color:var(--muted); font-size:var(--text-xs); }
   .metrics dd { font:500 1.05rem/1.4 var(--mono); font-variant-numeric:tabular-nums; word-break:break-word; }
   .metrics .equity dd { font-family:var(--sans); letter-spacing:-.06em; font-size:clamp(1.85rem,3.9vw,3.3rem); line-height:1.15; }
@@ -310,11 +322,12 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
   .source-bar { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .8rem; border-top:1px solid var(--line); padding-top:1rem; margin-top:2rem; }
   @media(min-width:44rem) {
     .plots,.session-columns,.record:has(#compare-without-wti:checked) .book-grid:has(.book--second) { grid-template-columns:repeat(2,minmax(0,1fr)); }
-    .metrics { grid-template-columns:repeat(3,minmax(0,1fr)); }
-    .metrics .equity { grid-column:1/-1; }
     .headline { grid-template-columns:minmax(0,1.6fr) minmax(15rem,.7fr); }
   }
   @media(min-width:65rem) {
     .method { grid-template-columns:minmax(0,.72fr) minmax(0,2fr); }
+  }
+  @container(min-width:48rem) {
+    .metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
   }
 </style>

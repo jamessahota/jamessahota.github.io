@@ -143,6 +143,24 @@ export function portfolioReturns(feed: TrackRecord, index: number, book: Book, f
   return { daily, cumulative };
 }
 
+export function measuredDailyAverages(feed: TrackRecord, book: Book, firstResult: number):
+  { count: number; pnl: number | null; dailyReturn: number | null } {
+  if (firstResult >= feed.sessions.length) return { count: 0, pnl: null, dailyReturn: null };
+  const count = feed.sessions.length - firstResult;
+  let pnlSum = 0;
+  let returnSum: number | null = 0;
+  for (let index = firstResult; index < feed.sessions.length; index++) {
+    const account = feed.sessions[index].books[book];
+    pnlSum += ledgerAmount(account.daily_pnl_usd, 'daily P&L');
+    const { daily } = portfolioReturns(feed, index, book, firstResult);
+    returnSum = returnSum === null || daily === null ? null : returnSum + daily;
+  }
+  if (!Number.isFinite(pnlSum) || (returnSum !== null && !Number.isFinite(returnSum))) {
+    throw new Error('Average paper portfolio result is outside the supported range.');
+  }
+  return { count, pnl: pnlSum / count, dailyReturn: returnSum === null ? null : returnSum / count };
+}
+
 export function paperStatus(session: Session, book: Book, hasResult: boolean): string | null {
   if (hasResult) return null;
   if (hasPosition(session.books[book].positions)) return 'First fill recorded, awaiting first result.';
