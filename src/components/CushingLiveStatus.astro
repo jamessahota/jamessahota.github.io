@@ -18,12 +18,12 @@ const {replayOnly = false} = Astro.props as {replayOnly?:boolean};
 <script>
   import {directionLabel, displayTime, fetchStatus, releaseTime, stateLabel, type Report} from '../lib/cushing-status';
   import {forwardLabel} from '../lib/cushing-timeline';
-  import {fetchReplay, fetchSettledTrade, tradeCells, type Trade} from '../lib/cushing-trades';
+  import {fetchReplay, fetchSettledTrade, replayReasons, tradeCells, type ReplayOutcome, type Trade} from '../lib/cushing-trades';
 
   class CushingForward extends HTMLElement {
     private seen: Report | null = null;
     private trade: Trade | null = null;
-    private replay: Trade | null = null;
+    private replay: Trade | ReplayOutcome | null = null;
     private refreshing = false;
 
     private showTrade(trade: Trade | null, note: string) {
@@ -41,6 +41,7 @@ const {replayOnly = false} = Astro.props as {replayOnly?:boolean};
         slot.textContent = cells[key];
         if (key === 'entry_at' || key === 'exit_at') slot.setAttribute('datetime',trade[key]);
       }
+      source.querySelector('a')!.textContent = 'Public trade record';
       source.querySelector('a')!.href = 'https://cushing-paper-status.satohj412.chatgpt.site/v1/trades/'+trade.release_date;
     }
 
@@ -68,10 +69,21 @@ const {replayOnly = false} = Astro.props as {replayOnly?:boolean};
         }
         if (!status) {
           if (Date.now() >= releaseTime(day)+60*60_000 && !this.replay) this.replay = await fetchReplay(day);
-          const historical = Boolean(this.replay) || replayOnly;
-          replayInfo.hidden = !historical;
-          title.textContent = this.replay ? 'Historical paper replay' : replayOnly ? 'Historical replay · awaiting verified prices' : forwardLabel(day,new Date());
-          this.showTrade(this.replay, this.replay ? '' : historical ? 'Archived modeled fills and P&L pending.' : 'Modeled fills and P&L pending.');
+          if (this.replay?.kind === 'historical_no_trade') {
+            replayInfo.hidden = true;
+            title.textContent = 'Historical replay · no qualifying trade';
+            this.showTrade(null, replayReasons[this.replay.reason] + ' Paper P&L is unreported.');
+            const source = this.querySelector<HTMLElement>('[data-trade-source]')!;
+            source.hidden = false;
+            const link = source.querySelector('a')!;
+            link.textContent = 'Public replay outcome';
+            link.href = 'https://cushing-paper-status.satohj412.chatgpt.site/v1/replay-outcomes/'+day;
+          } else {
+            const historical = Boolean(this.replay) || replayOnly;
+            replayInfo.hidden = !historical;
+            title.textContent = this.replay ? 'Historical paper replay' : replayOnly ? 'Historical replay · awaiting verified prices' : forwardLabel(day,new Date());
+            this.showTrade(this.replay, this.replay ? '' : historical ? 'Archived modeled fills and P&L pending.' : 'Modeled fills and P&L pending.');
+          }
           if (this.replay) entry.dispatchEvent(new CustomEvent('cushing-released',{bubbles:true}));
           return;
         }
@@ -100,7 +112,7 @@ const {replayOnly = false} = Astro.props as {replayOnly?:boolean};
         this.showTrade(this.trade,this.trade ? '' : 'Verified modeled fills and P&L await publication.');
       } catch {
         if (this.seen) title.textContent = stateLabel(this.seen) + ' · latest check unavailable';
-        else if (this.replay) title.textContent = 'Historical paper replay · latest check unavailable';
+        else if (this.replay) title.textContent = (this.replay.kind === 'historical_no_trade' ? 'Historical replay · no qualifying trade' : 'Historical paper replay') + ' · latest check unavailable';
         else if (replayOnly) title.textContent = 'Historical replay · prices unavailable';
         else title.textContent = forwardLabel(day,new Date(),true);
       } finally { this.refreshing = false; }

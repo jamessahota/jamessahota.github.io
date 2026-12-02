@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fetchReplay, fetchSettledTrade, tradeCells, validateTrade } from '../src/lib/cushing-trades.ts';
+import { fetchReplay, fetchSettledTrade, replayReasons, tradeCells, validateTrade } from '../src/lib/cushing-trades.ts';
 
 const replay = JSON.parse(readFileSync(new URL('../src/data/cushing-replay-2026-11-25.json', import.meta.url)));
 const forwardDay = '2026-12-09';
@@ -67,4 +67,30 @@ test('dated replays require the archived record kind and retain their retrospect
   assert.equal(await fetchReplay(date,async()=>new Response(null,{status:404})),null);
   assert.equal(await fetchReplay(date,async()=>Response.json({...record,kind:'forward'})),null);
   await assert.rejects(fetchReplay(date,async()=>Response.json(replay)));
+});
+
+test('a signed-out replay outcome is used only after an absent trade, with matching date, kind and a verified reason',async()=>{
+  const day='2026-12-02';
+  const get=(outcome,paths=[])=>async(url,options)=>{
+    const path = new URL(url).pathname;
+    assert.equal(options.credentials,'omit');
+    paths.push(path);
+    if(path==='/v1/trades/'+day) return new Response(null,{status:404});
+    assert.equal(path,'/v1/replay-outcomes/'+day);
+    return Response.json(outcome);
+  };
+  for(const reason of Object.keys(replayReasons)){
+    const data={release_date:day,kind:'historical_no_trade',reason};
+    const paths=[];
+    assert.deepEqual(await fetchReplay(day,get(data,paths)),data);
+    assert.deepEqual(paths,['/v1/trades/'+day,'/v1/replay-outcomes/'+day]);
+  }
+  for(const data of [{release_date:'2026-12-09',kind:'historical_no_trade',reason:'unchanged_stocks'},
+    {release_date:day,kind:'forward',reason:'unchanged_stocks'},{release_date:day,kind:'historical_no_trade',reason:'unknown'}]){
+    await assert.rejects(fetchReplay(day,get(data)));
+  }
+  let count=0;
+  assert.equal(await fetchReplay(day,async()=>{count++; return Response.json({kind:'forward'});}),null);
+  assert.equal(count,1);
+  await assert.rejects(fetchReplay(day,async()=>new Response(null,{status:503})));
 });

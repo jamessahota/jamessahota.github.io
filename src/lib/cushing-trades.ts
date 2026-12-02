@@ -97,8 +97,24 @@ export async function fetchSettledTrade(status: Report, fetcher: typeof fetch = 
   return trade;
 }
 
-export async function fetchReplay(day: string, fetcher: typeof fetch = fetch): Promise<Trade | null> {
+export const replayReasons = {
+  unchanged_stocks: 'Cushing inventories were unchanged, so the rule generated no position.',
+  near_expiry_ineligible: 'The nearby WTI contract had fewer than four exchange sessions remaining.',
+  no_matched_entry: 'The two WTI legs had no common minute with trading volume in the entry window.',
+  no_matched_exit: 'The two WTI legs had no common minute with trading volume in the exit window.',
+  altered_release: 'EIA listed a schedule exception for that reporting week. The replay requires a regular Wednesday release.',
+} as const;
+type ReplayReason = keyof typeof replayReasons;
+export type ReplayOutcome = {release_date:string; kind:'historical_no_trade'; reason:ReplayReason};
+
+export async function fetchReplay(day: string, fetcher: typeof fetch = fetch): Promise<Trade | ReplayOutcome | null> {
   const raw = await readPublicRecord('trades',day,fetcher);
-  if (raw === null || record(raw).kind === 'forward') return null;
-  return validateTrade(raw,day,'historical_replay');
+  if (raw !== null) return record(raw).kind === 'forward' ? null : validateTrade(raw,day,'historical_replay');
+  const outcome = await readPublicRecord('replay-outcomes',day,fetcher);
+  if (outcome === null) return null;
+  const {release_date, kind, reason} = record(outcome);
+  if (release_date !== day || kind !== 'historical_no_trade' || typeof reason !== 'string' || !Object.hasOwn(replayReasons,reason)) {
+    throw Error('Unverified replay outcome');
+  }
+  return {release_date:day, kind, reason:reason as ReplayReason};
 }

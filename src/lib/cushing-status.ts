@@ -71,7 +71,7 @@ export function pendingLabel(day: string, now: Date, unavailable = false) {
 export const stateLabel = (s: Report) => s.state === 'captured' ? 'Signal recorded · settlement pending'
     : s.state === 'settled' ? 'Paper trade settled' : s.state === 'no_result' ? 'No verified result' : 'Skipped · no modeled trade';
 
-export async function readPublicRecord(collection: 'status' | 'trades', day: string, fetcher: typeof fetch): Promise<unknown> {
+export async function readPublicRecord(collection: 'status' | 'trades' | 'replay-outcomes', day: string, fetcher: typeof fetch): Promise<unknown> {
   const response = await fetcher(relay + '/v1/' + collection + '/' + day, {credentials:'omit', mode:'cors', redirect:'error',
     referrerPolicy:'no-referrer', cache:'no-store', signal:AbortSignal.timeout(8000)});
   if (response.status === 404) return null;
