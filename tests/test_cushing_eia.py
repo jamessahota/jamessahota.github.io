@@ -1,3 +1,5 @@
+from contextlib import redirect_stderr
+from io import StringIO
 from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -51,5 +53,8 @@ class PublicEiaTests(unittest.TestCase):
             path = Path(directory) / "index.json"
             path.write_text("[]\n")
             self.assertFalse(eia.refresh(path, NOW, source(table=None), lambda: NOW))
-            self.assertFalse(eia.refresh(path, NOW, source(table=b"error"), lambda: NOW))
+            warnings = StringIO()
+            with redirect_stderr(warnings):
+                self.assertFalse(eia.refresh(path, NOW, source(table=b"error"), lambda: NOW))
+            self.assertIn("held for verification", warnings.getvalue())
             self.assertEqual(json.loads(path.read_text()), [])
