@@ -1,0 +1,35 @@
+---
+import CushingTradeDetails from './CushingTradeDetails.astro';
+import CushingLiveStatus from './CushingLiveStatus.astro';
+import replayRecord from '../data/cushing-replay-2026-11-25.json';
+import { validateTrade } from '../lib/cushing-trades';
+import { releaseLabel } from '../lib/cushing-status';
+import { forwardLabel, replayDay, decemberReplayDay, movement, type Inventory } from '../lib/cushing-timeline';
+interface Props {day?:string; row?:Inventory; opened?:boolean; now:Date}
+const {day, row, opened, now} = Astro.props;
+const historical = day === replayDay;
+const archived = day === decemberReplayDay;
+const archiveOnly = day && new Date(day+'T12:00:00Z').getUTCDay() !== 3;
+const label = historical ? 'Historical replay' : archived ? 'Historical replay · awaiting verified prices'
+  : archiveOnly ? 'EIA inventory release' : day ? forwardLabel(day,now) : 'Scheduled weekly check';
+const replay = historical ? validateTrade(replayRecord,replayDay,'historical_replay') : null;
+const returns = {original:'+0.03%', reversed:'−0.03%', seeded_random:'+0.03%'};
+---
+<details name="cushing-releases" id={day ? 'release-'+day : undefined} data-release-date={day} data-eia-change={row?.change} open={opened}>
+  <summary>
+    <time data-release-label datetime={day}>{day ? releaseLabel(day) : ''}</time>
+    <span data-release-status>{label}</span>
+  </summary>
+  <div class="release-entry" id={historical ? 'cushing-replay-example' : undefined}>
+    {row && <>
+      <p>For the week ending {releaseLabel(row.week)}, Cushing crude inventories were <strong>{movement(row.change)}</strong>{row.prior_inventory_million_bbl && row.inventory_million_bbl
+        ? <>, from {row.prior_inventory_million_bbl} to {row.inventory_million_bbl} million barrels</> : null}.</p>
+      <p class="sample-output__source"><a href={row.source_url}>EIA Weekly Petroleum Status Report, Table 4</a></p>
+    </>}
+    {historical && replay ? <>
+      <p>Stocks fell 2.04%. The historical replay bought January WTI and sold February WTI using archived minute bars.</p>
+      <CushingTradeDetails trade={replay} returns={returns} />
+      <p class="sample-output__source">Returns use $100,000 of starting paper equity per strategy. <a href="https://cushing-paper-status.satohj412.chatgpt.site/v1/trades/2026-11-25">Public trade record</a>.</p>
+    </> : archived ? <CushingLiveStatus replayOnly /> : archiveOnly ? <p>This holiday-release date falls outside the paper test’s Wednesday trading schedule.</p> : <CushingLiveStatus />}
+  </div>
+</details>

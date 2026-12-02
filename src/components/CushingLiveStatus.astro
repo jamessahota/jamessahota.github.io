@@ -1,127 +1,118 @@
 ---
 import CushingTradeDetails from './CushingTradeDetails.astro';
-const { dates } = Astro.props as {dates: string[]};
+const {replayOnly = false} = Astro.props as {replayOnly?:boolean};
 ---
-<div class="cushing-live" data-cushing-live>
-  <label for="cushing-status-date">Release date</label>
-  <select id="cushing-status-date" aria-label="Release date for public paper-trade status">
-    {(dates.length ? dates : ['2026-12-09']).map(day => <option value={day}>{day}</option>)}
-  </select>
-  <p class="cushing-live__state" data-state aria-live="polite">Checking verified trade status…</p>
+<cushing-forward data-cushing-live data-replay-only={replayOnly || undefined}>
+  <p data-replay-info hidden={!replayOnly}>This after-the-fact replay uses archived minute bars. It is excluded from the forward test.</p>
   <dl data-observation hidden>
     <dt>Signal recorded</dt><dd data-capture></dd>
     <dt data-settlement-label hidden>Settlement recorded</dt><dd data-settlement hidden></dd>
     <dt>Original</dt><dd data-original></dd>
     <dt>Reversed</dt><dd data-reversed></dd>
   </dl>
-  <p data-trade-note class="sample-output__source" aria-live="polite">Modeled fills and P&amp;L pending.</p>
+  <p data-trade-note class="sample-output__source" aria-live="polite">{replayOnly ? 'Archived modeled fills and P&L pending.' : 'Modeled fills and P&L pending.'}</p>
   <CushingTradeDetails />
-  <noscript><p>Enable JavaScript to view the live public status.</p></noscript>
-</div>
+  <p data-trade-source class="sample-output__source" hidden><a>Public trade record</a></p>
+  <noscript><p>Enable JavaScript to check the latest verified trade status and fills.</p></noscript>
+</cushing-forward>
 <script>
-  import {currentRelease, directionLabel, displayTime, fetchStatus, pendingLabel, releaseLabel, stateLabel, type Report} from '../lib/cushing-status';
+  import {directionLabel, displayTime, fetchStatus, releaseTime, stateLabel, type Report} from '../lib/cushing-status';
+  import {forwardLabel} from '../lib/cushing-timeline';
+  import {fetchReplay, fetchSettledTrade, tradeCells, type Trade} from '../lib/cushing-trades';
 
-  import {fetchSettledTrade, tradeCells, type Trade} from '../lib/cushing-trades';
+  class CushingForward extends HTMLElement {
+    private seen: Report | null = null;
+    private trade: Trade | null = null;
+    private replay: Trade | null = null;
+    private refreshing = false;
 
-  for (const el of document.querySelectorAll<HTMLElement>('[data-cushing-live]')) {
-    const select = el.querySelector<HTMLSelectElement>('select')!;
-    const observation = el.querySelector<HTMLElement>('[data-observation]')!;
-    const title = el.querySelector<HTMLElement>('[data-state]')!;
-    for (const option of select.options) option.text = releaseLabel(option.value);
-    const trades = new Map<string,Trade>();
-    const details = el.querySelector<HTMLElement>('[data-trade-details]')!;
-    const tradeNote = el.querySelector<HTMLElement>('[data-trade-note]')!;
-    function showTrade(trade: Trade | null, note: string) {
+    private showTrade(trade: Trade | null, note: string) {
+      const details = this.querySelector<HTMLElement>('[data-trade-details]')!;
+      const message = this.querySelector<HTMLElement>('[data-trade-note]')!;
+      const source = this.querySelector<HTMLElement>('[data-trade-source]')!;
       details.hidden = !trade;
-      tradeNote.textContent = note;
-      tradeNote.hidden = !note;
+      source.hidden = !trade;
+      message.hidden = !note;
+      message.textContent = note;
       if (!trade) return;
       const cells = tradeCells(trade);
       for (const slot of details.querySelectorAll<HTMLElement>('[data-cell]')) {
         const key = slot.dataset.cell!;
         slot.textContent = cells[key];
-        if (key === 'entry_at' || key === 'exit_at') slot.setAttribute('datetime', trade[key]);
+        if (key === 'entry_at' || key === 'exit_at') slot.setAttribute('datetime',trade[key]);
       }
+      source.querySelector('a')!.href = 'https://cushing-paper-status.satohj412.chatgpt.site/v1/trades/'+trade.release_date;
     }
-    let followingLatest = true;
-    function trackLatest() {
-      const latest = currentRelease(new Date());
-      if (![...select.options].some(item => item.value === latest)) select.add(new Option(releaseLabel(latest), latest), 0);
-      if (followingLatest) select.value = latest;
+
+    connectedCallback() {
+      this.addEventListener('cushing-refresh', this.refresh);
     }
-    const seen = new Map<string,Report>();
-    let refreshing = 0;
-    let displayedDay = '';
-    async function refresh() {
-      const request = ++refreshing;
-      trackLatest();
-      const day = select.value;
-      const previous = seen.get(day);
-      if (day !== displayedDay) {
-        showTrade(null, 'Modeled fills and P&L pending.');
-        displayedDay = day;
-      }
-      const show = (row: Report | null, failed = false) => {
-        if (request !== refreshing) return;
-        observation.hidden = !row;
-        if (!row) {
-          title.textContent = pendingLabel(day, new Date(), failed);
-          showTrade(null, 'Modeled fills and P&L pending.');
-          return;
-        }
-        if (row.state !== 'settled') {
-          showTrade(null, row.state === 'captured' ? 'Modeled fills and P&L pending.' :
-            row.state === 'skipped' ? 'No trade or P&L for this release.' : 'A complete pair of modeled fills could not be verified. P&L is unreported.');
-        }
-        title.textContent = stateLabel(row) + (failed ? ' · latest check unavailable' : '');
-        el.querySelector<HTMLElement>('[data-capture]')!.textContent = displayTime(row.captured_at);
-        el.querySelector<HTMLElement>('[data-original]')!.textContent = directionLabel(row.original);
-        el.querySelector<HTMLElement>('[data-reversed]')!.textContent = directionLabel(row.reversed);
-        const end = el.querySelector<HTMLElement>('[data-settlement]')!;
-        end.hidden = !row.settled_at;
-        el.querySelector<HTMLElement>('[data-settlement-label]')!.hidden = end.hidden;
-        end.textContent = row.settled_at ? displayTime(row.settled_at) : '';
-      };
-      if (!previous) { observation.hidden = true; title.textContent = 'Checking verified trade status…'; }
+    disconnectedCallback() {
+      this.removeEventListener('cushing-refresh', this.refresh);
+    }
+    private refresh = async () => {
+      const entry = this.closest<HTMLDetailsElement>('details[data-release-date]')!;
+      const day = entry.dataset.releaseDate!;
+      if (!day || this.refreshing) return;
+      this.refreshing = true;
+      const title = entry.querySelector<HTMLElement>('[data-release-status]')!;
+      const observation = this.querySelector<HTMLElement>('[data-observation]')!;
+      const replayInfo = this.querySelector<HTMLElement>('[data-replay-info]')!;
+      const replayOnly = this.hasAttribute('data-replay-only');
       try {
-        const result = await fetchStatus(day);
-        if (request !== refreshing) return;
-        if (previous && (!result || result.captured_at !== previous.captured_at || result.original !== previous.original ||
-            (previous.state !== 'captured' && (previous.state !== result.state || previous.settled_at !== result.settled_at)))) {
-          show(previous, true);
+        const status = replayOnly ? null : await fetchStatus(day);
+        const previous = this.seen;
+        if (previous && (!status || status.captured_at !== previous.captured_at || status.original !== previous.original ||
+            (previous.state !== 'captured' && (previous.state !== status.state || previous.settled_at !== status.settled_at)))) {
+          throw Error('Changed receipt');
+        }
+        if (!status) {
+          if (Date.now() >= releaseTime(day)+60*60_000 && !this.replay) this.replay = await fetchReplay(day);
+          const historical = Boolean(this.replay) || replayOnly;
+          replayInfo.hidden = !historical;
+          title.textContent = this.replay ? 'Historical paper replay' : replayOnly ? 'Historical replay · awaiting verified prices' : forwardLabel(day,new Date());
+          this.showTrade(this.replay, this.replay ? '' : historical ? 'Archived modeled fills and P&L pending.' : 'Modeled fills and P&L pending.');
+          if (this.replay) entry.dispatchEvent(new CustomEvent('cushing-released',{bubbles:true}));
           return;
         }
-        if (result) seen.set(day,result);
-        show(result);
-        if (result?.state === 'settled') {
-          const saved = trades.get(day);
-          if (saved) { showTrade(saved, ''); return; }
-          showTrade(null, 'Checking verified modeled fills and P&L…');
-          try {
-            const trade = await fetchSettledTrade(result);
-            if (request !== refreshing) return;
-            if (trade) trades.set(day, trade);
-            showTrade(trade, trade ? '' : 'Verified modeled fills and P&L await publication.');
-          } catch {
-            if (request === refreshing) showTrade(null, 'Verified modeled fills and P&L are currently unavailable.');
-          }
+        replayInfo.hidden = true;
+        if (!previous) this.showTrade(null,'Checking verified forward fills and P&L…');
+        this.seen = status;
+        title.textContent = stateLabel(status);
+        observation.hidden = false;
+        this.querySelector<HTMLElement>('[data-capture]')!.textContent = displayTime(status.captured_at);
+        this.querySelector<HTMLElement>('[data-original]')!.textContent = directionLabel(status.original);
+        this.querySelector<HTMLElement>('[data-reversed]')!.textContent = directionLabel(status.reversed);
+        const end = this.querySelector<HTMLElement>('[data-settlement]')!;
+        end.hidden = !status.settled_at;
+        this.querySelector<HTMLElement>('[data-settlement-label]')!.hidden = end.hidden;
+        end.textContent = status.settled_at ? displayTime(status.settled_at) : '';
+        entry.dispatchEvent(new CustomEvent('cushing-released',{bubbles:true}));
+        if (status.state !== 'settled') {
+          this.showTrade(null, status.state === 'captured' ? 'Modeled fills and P&L pending.' :
+            status.state === 'skipped' ? 'No trade was opened.' : 'The modeled fills could not be verified. P&L is unreported.');
+          return;
         }
-      } catch { show(previous ?? null, true); }
-    }
-    select.addEventListener('change', () => { followingLatest = select.value === currentRelease(new Date()); refresh(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
-    window.setInterval(() => { if (!document.hidden && el.isConnected) refresh(); }, 60_000);
-    refresh();
+        if (!this.trade) {
+          try { this.trade = await fetchSettledTrade(status); }
+          catch { this.showTrade(null,'Verified modeled fills and P&L are currently unavailable.'); return; }
+        }
+        this.showTrade(this.trade,this.trade ? '' : 'Verified modeled fills and P&L await publication.');
+      } catch {
+        if (this.seen) title.textContent = stateLabel(this.seen) + ' · latest check unavailable';
+        else if (this.replay) title.textContent = 'Historical paper replay · latest check unavailable';
+        else if (replayOnly) title.textContent = 'Historical replay · prices unavailable';
+        else title.textContent = forwardLabel(day,new Date(),true);
+      } finally { this.refreshing = false; }
+    };
   }
+  if (!customElements.get('cushing-forward')) customElements.define('cushing-forward', CushingForward);
 </script>
 <style>
-  .cushing-live { margin: var(--space-4) 0; }
-  .cushing-live label { display: block; font-weight: 600; margin-bottom: .3rem; }
-  .cushing-live select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: .45rem .65rem; max-width: 100%; }
-  .cushing-live__state { font-weight: 650; margin-top: var(--space-3); }
-  .cushing-live dl { display: grid; grid-template-columns: minmax(7rem,max-content) 1fr; gap: .35rem 1rem; margin: .65rem 0; }
-  .cushing-live [hidden] { display: none; }
-  .cushing-live dt { color: var(--muted); }
-  .cushing-live dd { margin: 0; }
-  @media(max-width: 370px) { .cushing-live dl { grid-template-columns: 1fr; gap: .15rem; } .cushing-live dd { margin-bottom: .4rem; } }
+  cushing-forward { display:block; }
+  cushing-forward dl { display:grid; grid-template-columns:minmax(7rem,max-content) 1fr; gap:.35rem 1rem; margin:.65rem 0; }
+  cushing-forward [hidden] { display:none; }
+  cushing-forward dt { color:var(--muted); }
+  cushing-forward dd { margin:0; }
+  @media(max-width:370px) { cushing-forward dl {grid-template-columns:1fr; gap:.15rem;} cushing-forward dd {margin-bottom:.4rem;} }
 </style>

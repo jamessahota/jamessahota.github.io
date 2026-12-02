@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { fetchSettledTrade, tradeCells, validateTrade } from '../src/lib/cushing-trades.ts';
+import { fetchReplay, fetchSettledTrade, tradeCells, validateTrade } from '../src/lib/cushing-trades.ts';
 
 const replay = JSON.parse(readFileSync(new URL('../src/data/cushing-replay-2026-11-25.json', import.meta.url)));
 const forwardDay = '2026-12-09';
@@ -55,4 +55,16 @@ test('the browser requests public forward fills only for a matching settled stat
   assert.equal(await fetchSettledTrade(receipt,async()=>new Response('absent',{status:404})),null);
   await assert.rejects(fetchSettledTrade({...receipt,original:receipt.reversed},fetcher));
   await assert.rejects(fetchSettledTrade({...receipt,settled_at:forwardDay+'T16:00:00Z'},fetcher));
+});
+
+test('dated replays require the archived record kind and retain their retrospective classification',async()=>{
+  const date='2026-12-02';
+  const record={...replay,release_date:date,entry_at:date+'T15:35:00Z',exit_at:date+'T16:30:00Z'};
+  assert.deepEqual(await fetchReplay(date,async url=>{
+    assert.equal(url,'https://cushing-paper-status.satohj412.chatgpt.site/v1/trades/2026-12-02');
+    return Response.json(record);
+  }),record);
+  assert.equal(await fetchReplay(date,async()=>new Response(null,{status:404})),null);
+  assert.equal(await fetchReplay(date,async()=>Response.json({...record,kind:'forward'})),null);
+  await assert.rejects(fetchReplay(date,async()=>Response.json(replay)));
 });

@@ -1,1 +1,28 @@
-[]
+[
+  {
+    "date": "2026-11-25",
+    "week": "2026-11-20",
+    "change": "-0.534",
+    "inventory_million_bbl": "25.613",
+    "prior_inventory_million_bbl": "26.147",
+    "source_id": "EIA-WPSR-20261125-T4",
+    "source_url": "https://www.eia.gov/petroleum/supply/weekly/archive/2026/2026_11_25/wpsr_2026_11_25.php",
+    "table_url": "https://www.eia.gov/petroleum/supply/weekly/archive/2026/2026_11_25/download/table4.csv",
+    "issue_sha256": "47cd8f4aafa62d54873448fdedad1e500c80a59818402f2586ee4fdb541749ff",
+    "table_sha256": "2c69b6d5eb8b21bfb7a509815eb4b31deebdd380919ae3351d133a411212b3d0",
+    "retrieved_at": "2026-12-02T23:36:01.949144+00:00"
+  },
+  {
+    "date": "2026-12-02",
+    "week": "2026-11-27",
+    "change": "-0.590",
+    "inventory_million_bbl": "25.023",
+    "prior_inventory_million_bbl": "25.613",
+    "source_id": "EIA-WPSR-20261202-T4",
+    "source_url": "https://www.eia.gov/petroleum/supply/weekly/archive/2026/2026_12_02/wpsr_2026_12_02.php",
+    "table_url": "https://www.eia.gov/petroleum/supply/weekly/archive/2026/2026_12_02/download/table4.csv",
+    "issue_sha256": "2a4de5edd3b518a2c52e46e41b38ed6b3a98c6cfcff1a32531152621294b01cc",
+    "table_sha256": "98ef2240c914022e7b1f61af3cb846ec070490ae2d62648fe49f0acba0c2213c",
+    "retrieved_at": "2026-12-02T23:36:02.579765+00:00"
+  }
+]

@@ -1,22 +1,16 @@
 ---
-import replayRecord from '../../../../data/cushing-replay-2026-11-25.json';
-import CushingTradeDetails from '../../../../components/CushingTradeDetails.astro';
-import { validateTrade } from '../../../../lib/cushing-trades';
 import rows from '../../../../data/cushing-eia-releases.json';
-import CushingLiveStatus from '../../../../components/CushingLiveStatus.astro';
+import CushingReleaseEntry from '../../../../components/CushingReleaseEntry.astro';
+import CushingTimelineControls from '../../../../components/CushingTimelineControls.astro';
+import { latestReleased, timelineDates, type Inventory } from '../../../../lib/cushing-timeline';
 import Icon from '../../../../components/Icon.astro';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 
 const description = 'Weekly Cushing inventory releases and the WTI calendar-spread paper trading record.';
-// Pinned public projection of the November 25 historical replay. Preserve the originally reported equity returns.
-const replay = validateTrade(replayRecord, '2026-11-25', 'historical_replay');
-const replayReturns = {original:'+0.03%', reversed:'−0.03%', seeded_random:'+0.03%'};
-const releases = (rows as { date: string; change: string; source_url: string }[]).slice().reverse();
-const dates = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'long' });
-function movement(value: string) {
-  if (Number(value) === 0) return 'unchanged';
-  return (value.startsWith('-') ? 'down ' : 'up ') + value.replace(/^[+-]/, '') + ' million barrels';
-}
+const now = new Date();
+const releases = rows as Inventory[];
+const dates = timelineDates(releases, now);
+const latest = latestReleased(releases, now);
 ---
 
 <BaseLayout title="Cushing spread results" description={description} ogType="article">
@@ -32,36 +26,13 @@ function movement(value: string) {
 
     <div class="results-grid">
       <div class="results-main prose">
-        <section class="sample-output__release-log" aria-labelledby="cushing-cloud-releases">
-          <h2 id="cushing-cloud-releases">Forward paper settlements</h2>
-          <CushingLiveStatus dates={releases.map(row => row.date)} />
-          {releases.length > 0 ? (
-            <ul class="sample-output__release-list">
-              {releases.map((row) => (
-                <li>
-                  <p><strong><time datetime={row.date}>{dates.format(new Date(row.date + 'T12:00:00Z'))}</time></strong></p>
-                  <p>Cushing crude inventories <strong>{movement(row.change)}</strong> week over week.</p>
-                  <p class="sample-output__source"><a href={row.source_url}>EIA Table 4</a></p>
-                </li>
-              ))}
-            </ul>
-          ) : <p class="sample-output__source">Forward reporting begins with the 9 December 2026 release.</p>}
-        </section>
-        <!-- cushing-release-log:start -->
-        <div class="sample-output__release-log" id="cushing-release-log">
-          <h2>EIA release log</h2>
-          <ul class="sample-output__release-list">
-          <li data-release-date="2026-11-25"><p><strong><time datetime="2026-11-25">25 November 2026</time></strong> <span class="sample-output__review">Historical paper trade</span></p><p>Cushing crude inventories <strong>down 0.534 million barrels</strong> week over week.</p><p class="sample-output__source"><a href="https://www.eia.gov/petroleum/supply/weekly/archive/2026/2026_11_25/wpsr_2026_11_25.php">EIA Table 4 · 25 November 2026</a> · <a href="#cushing-replay-example">View historical replay</a></p></li>
-          </ul>
-        </div>
-        <!-- cushing-release-log:end -->
-        <section class="sample-output__release-log" id="cushing-replay-example">
-          <h2>25 November 2026 historical replay</h2>
-          <p>Cushing crude stocks fell <strong>2.04%</strong> week over week, from 26.147 million to 25.613 million barrels. Under the preset rule, the draw called for buying January WTI and selling February WTI.</p>
-          <p class="sample-output__source"><a href="https://www.eia.gov/petroleum/supply/weekly/archive/2026/2026_11_25/wpsr_2026_11_25.php">Inventory source: EIA Table 4, 25 November 2026</a></p>
-          <p>The historical replay used archived minute bars. It sits outside the forward test.</p>
-          <CushingTradeDetails trade={replay} returns={replayReturns} />
-          <p class="sample-output__source">Returns use $100,000 of starting paper equity per strategy. <a href="https://cushing-paper-status.satohj412.chatgpt.site/v1/trades/2026-11-25">View the public trade record</a>.</p>
+        <section class="sample-output__release-log" id="cushing-release-log" data-cushing-timeline="cloud" data-latest={latest} aria-labelledby="cushing-cloud-releases">
+          <h2 id="cushing-cloud-releases">Cushing releases and paper trades</h2>
+          <div data-release-list>
+            {dates.map(day=><CushingReleaseEntry day={day} row={releases.find(row=>row.date===day)} opened={day===latest} now={now} />)}
+          </div>
+          <template><CushingReleaseEntry now={now} /></template>
+          <CushingTimelineControls />
         </section>
       </div>
 
@@ -132,24 +103,21 @@ function movement(value: string) {
   .cushing-results .results-method dd { margin-inline-start: 0; }
   .cushing-results .results-method p + p { margin-top: var(--space-3); }
 
-  .cushing-results .sample-output__release-list { list-style: none; padding: 0; }
-  .cushing-results .sample-output__release-list li + li {
-    margin-top: var(--space-4);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--line);
+  .cushing-results .sample-output__source { color:var(--muted); font-size:var(--text-sm); }
+  .cushing-results .release-entry { padding:.4rem .1rem 1.25rem; }
+  .cushing-results .release-entry p + p { margin-top:var(--space-2); }
+  .cushing-results details[data-release-date] { border-top:1px solid var(--line); scroll-margin-top:calc(var(--header-height) + 1rem); }
+  .cushing-results summary { display:grid; grid-template-columns:minmax(10rem,1fr) auto 1rem; gap:.5rem 1rem; align-items:center; cursor:pointer; padding:1.05rem 0; list-style:none; }
+  .cushing-results summary::-webkit-details-marker { display:none; }
+  .cushing-results summary:after { content:'+'; font-size:1.3rem; line-height:1; text-align:center; color:var(--muted); }
+  .cushing-results details[open] > summary:after { content:'−'; }
+  .cushing-results summary time { color:var(--ink); font-weight:650; }
+  .cushing-results [data-release-status] { color:var(--muted); font-size:var(--text-sm); }
+  @media(max-width:42rem) {
+    .cushing-results summary { grid-template-columns:minmax(0,1fr) 1rem; gap:.15rem; }
+    .cushing-results [data-release-status] { grid-column:1; }
+    .cushing-results summary:after { grid-column:2; grid-row:1/3; }
   }
-
-  .cushing-results .sample-output__review,
-  .cushing-results .sample-output__source {
-    color: var(--muted);
-    font-size: var(--text-sm);
-  }
-
-  .cushing-results .sample-output__release-log p + p,
-  .cushing-results .sample-output__source { margin-top: var(--space-2); }
-  .cushing-results details { margin-top: var(--space-4); padding-top: var(--space-3); border-top: 1px solid var(--line); }
-  .cushing-results summary { cursor: pointer; font-weight: 550; }
-  .cushing-results details[open] summary { margin-bottom: var(--space-3); }
 
   .cushing-results table {
     width: 100%;

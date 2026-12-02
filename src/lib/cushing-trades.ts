@@ -96,3 +96,9 @@ export async function fetchSettledTrade(status: Report, fetcher: typeof fetch = 
   }
   return trade;
 }
+
+export async function fetchReplay(day: string, fetcher: typeof fetch = fetch): Promise<Trade | null> {
+  const raw = await readPublicRecord('trades',day,fetcher);
+  if (raw === null || record(raw).kind === 'forward') return null;
+  return validateTrade(raw,day,'historical_replay');
+}

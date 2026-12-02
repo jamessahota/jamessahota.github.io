@@ -15,13 +15,14 @@ from urllib.parse import urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
-FIRST = date(2026, 12, 9)
+FIRST = date(2026, 11, 25)  # First displayed EIA issue; trade eligibility is separate.
 INDEX = Path(__file__).resolve().parents[1] / "src/data/cushing-eia-releases.json"
 EASTERN = ZoneInfo("America/New_York")
 WEEK = timedelta(days=7)
 MAX_BYTES = 2_000_000
-FIELDS = {"date", "week", "change", "source_id", "source_url", "table_url",
-          "issue_sha256", "table_sha256", "retrieved_at"}
+BASE_FIELDS = {"date", "week", "change", "source_id", "source_url", "table_url",
+               "issue_sha256", "table_sha256", "retrieved_at"}
+FIELDS = BASE_FIELDS | {"inventory_million_bbl", "prior_inventory_million_bbl"}
 
 
 class Links(HTMLParser):
@@ -68,6 +69,28 @@ def issue_url(day):
 def table_urls(day):
     return {urljoin(issue_url(day), name + "/table4.csv") for name in ("csv", "download")}
 
+def week_ending(day):
+    return day - timedelta(days=day.weekday() + 3)  # The Friday before the release week.
+
+
+def archive_due(day):
+    # EIA's WPSR schedule uses 10:30 Eastern Wednesdays and noon for Thursday holiday releases.
+    return datetime.combine(day, time(12) if day.weekday() == 3 else time(10, 30), EASTERN)
+
+
+def check_levels(current, previous, difference):
+    if not all(isinstance(x, str) and re.fullmatch(r"[+-]?\d{1,10}(?:\.\d{1,8})?", x)
+               for x in (current, previous, difference)):
+        raise ValueError("Invalid Cushing stocks or change")
+    current, previous, difference = map(Decimal, (current, previous, difference))
+    if min(current, previous) < 0:
+        raise ValueError("Invalid Cushing stock level")
+    gap = abs(current - previous - difference)
+    # The CSV can round each million-barrel figure separately to the nearest thousand barrels.
+    if gap and not (gap == Decimal("0.001") and
+                    all(x.as_tuple().exponent == -3 for x in (current, previous, difference))):
+        raise ValueError("EIA's reported change does not reconcile to its published stock levels")
+
 
 def observe(day, fetch=download, clock=lambda: datetime.now(timezone.utc)):
     issue = issue_url(day)
@@ -86,33 +109,38 @@ def observe(day, fetch=download, clock=lambda: datetime.now(timezone.utc)):
     if raw is None:
         return None
     rows = list(csv.reader(io.StringIO(raw.decode("utf-8-sig").rstrip("\r\n\x1a"))))
-    week = day - timedelta(days=5)
+    week = week_ending(day)
     if not rows or [col.strip() for col in rows[0][:4]] != [
         "STUB_1", week.strftime("%m/%d/%y"), (week - WEEK).strftime("%m/%d/%y"), "Difference"
     ]:
         raise ValueError(f"The dated EIA table does not cover the expected two weeks for {day}")
     found_rows = [row for row in rows[1:] if row and row[0].strip().casefold() == "cushing"]
-    if len(found_rows) != 1 or len(found_rows[0]) < 4 or not re.fullmatch(r"[+-]?\d{1,10}(?:\.\d{1,8})?", found_rows[0][3].strip()):
+    if len(found_rows) != 1 or len(found_rows[0]) < 4:
         raise ValueError(f"The Cushing inventory change is ambiguous for {day}")
-    return {"date": str(day), "week": str(week), "change": str(Decimal(found_rows[0][3].strip())),
+    current, previous, change = (s.strip() for s in found_rows[0][1:4])
+    check_levels(current, previous, change)
+    return {"date": str(day), "week": str(week), "change": change,
+            "inventory_million_bbl": current, "prior_inventory_million_bbl": previous,
             "source_id": f"EIA-WPSR-{day:%Y%m%d}-T4", "source_url": issue, "table_url": table_url,
             "issue_sha256": hashlib.sha256(html).hexdigest(), "table_sha256": hashlib.sha256(raw).hexdigest(),
             "retrieved_at": clock().isoformat()}
 
 
 def validate(row, cutoff):
-    if set(row) != FIELDS:
+    if set(row) not in (FIELDS, BASE_FIELDS):
         raise ValueError("Public index fields differ from the EIA-only schema")
     day = date.fromisoformat(row["date"])
     receipt = datetime.fromisoformat(row["retrieved_at"])
-    if (day < FIRST or day.weekday() != 2 or row["date"] != day.isoformat()
-            or row["week"] != (day - timedelta(days=5)).isoformat()
+    if (day < FIRST or day.weekday() not in (2, 3) or row["date"] != day.isoformat()
+            or row["week"] != week_ending(day).isoformat()
             or row["source_id"] != f"EIA-WPSR-{day:%Y%m%d}-T4" or row["source_url"] != issue_url(day)
             or row["table_url"] not in table_urls(day)
             or not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", row["change"])
             or not all(re.fullmatch(r"[a-f0-9]{64}", row[k]) for k in ("issue_sha256", "table_sha256"))
-            or receipt.tzinfo is None or not datetime.combine(day, time(10, 30), EASTERN) <= receipt <= cutoff):
+            or receipt.tzinfo is None or not archive_due(day) <= receipt <= cutoff):
         raise ValueError(f"Unverified public EIA row for {day}")
+    if set(row) == FIELDS:
+        check_levels(row["inventory_million_bbl"], row["prior_inventory_million_bbl"], row["change"])
     return day
 
 
@@ -121,22 +149,27 @@ def refresh(path, now, fetch=download, clock=lambda: datetime.now(timezone.utc))
     if not isinstance(rows, list):
         raise ValueError("Expected an EIA release array")
     dates = [validate(row, now) for row in rows]
-    if dates != sorted(set(dates)):
+    weeks = {row["week"] for row in rows}
+    if dates != sorted(set(dates)) or len(weeks) != len(rows):
         raise ValueError("Invalid public EIA date sequence")
     changed = False
-    day = FIRST
-    while datetime.combine(day, time(10, 30), EASTERN) <= now:
-        if day not in dates:
+    wednesday = FIRST
+    while archive_due(wednesday) <= now:
+        week = week_ending(wednesday).isoformat()
+        for day in (wednesday, wednesday + timedelta(days=1)):
+            if week in weeks or archive_due(day) > now:
+                break
             try:
                 row = observe(day, fetch, clock)
                 if row is not None:
                     validate(row, clock())
                     rows.append(row)
+                    weeks.add(week)
                     changed = True
             except (OSError, ValueError, csv.Error) as exc:
                 # Retain verified issues and recheck the unresolved date on the next run.
                 print(f"::warning::EIA release {day} held for verification ({type(exc).__name__})", file=sys.stderr)
-        day += WEEK
+        wednesday += WEEK
     if changed:
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(sorted(rows, key=lambda r: r["date"]), indent=2) + "\n")
@@ -150,8 +183,8 @@ if __name__ == "__main__":
                         help="Check the dated official source without writing the public index")
     opts = parser.parse_args()
     if opts.rehearse:
-        if opts.rehearse.weekday() != 2 or opts.rehearse > datetime.now(EASTERN).date():
-            parser.error("Use a past or current Wednesday")
+        if opts.rehearse.weekday() not in (2, 3) or archive_due(opts.rehearse) > datetime.now(EASTERN):
+            parser.error("Use a released Wednesday or Thursday issue")
         result = observe(opts.rehearse)
         if result is None:
             raise SystemExit("Dated EIA table unavailable")

@@ -1,0 +1,71 @@
+<script>
+  import {currentRelease, releaseLabel} from '../lib/cushing-status';
+  import {forwardLabel, replayDay, weeklyDates} from '../lib/cushing-timeline';
+  for (const timeline of document.querySelectorAll<HTMLElement>('[data-cushing-timeline="cloud"]')) {
+    const list = timeline.querySelector<HTMLElement>('[data-release-list]')!;
+    const template = timeline.querySelector<HTMLTemplateElement>('template')!;
+    const entries = () => Array.from(list.querySelectorAll<HTMLDetailsElement>('details[data-release-date]'));
+    const lookup = (day: string) => entries().find(el=>el.dataset.releaseDate===day);
+    let followLatest = !location.hash || location.hash === '#cushing-release-log';
+    let latest = timeline.dataset.latest!;
+    function select(day: string, scroll=false) {
+      const row = lookup(day);
+      if (row) { row.open = true; if (scroll) row.scrollIntoView({block:'start'}); }
+    }
+    function followHash(scroll=false) {
+      const hash = location.hash.slice(1);
+      if (hash === 'cushing-release-log' || !hash) {
+        followLatest = true;
+        select(latest);
+      } else {
+        const day = hash === 'cushing-replay-example' ? replayDay
+          : hash === 'cushing-cloud-releases' ? currentRelease(new Date())
+          : /^release-\d{4}-\d{2}-\d{2}$/.test(hash) ? hash.slice(8) : '';
+        if (day && lookup(day)) { followLatest = false; select(day,scroll); }
+      }
+    }
+    function refresh() {
+      const now = new Date();
+      for (const day of weeklyDates(now,entries().filter(row=>row.hasAttribute('data-eia-change')).map(row=>row.dataset.releaseDate!))) {
+        if (!lookup(day)) {
+          const clone = template.content.firstElementChild!.cloneNode(true) as HTMLDetailsElement;
+          clone.id='release-'+day;
+          clone.dataset.releaseDate=day;
+          const stamp=clone.querySelector<HTMLTimeElement>('[data-release-label]')!;
+          stamp.dateTime=day;
+          stamp.textContent=releaseLabel(day);
+          const status=clone.querySelector<HTMLElement>('[data-release-status]')!;
+          status.textContent = forwardLabel(day,now);
+          list.insertBefore(clone,entries().find(item=>item.dataset.releaseDate! < day) ?? null);
+        }
+      }
+      for (const entry of entries()) {
+        const day = entry.dataset.releaseDate!;
+        if (entry.open || day === currentRelease(now) || day===latest) {
+          entry.querySelector('cushing-forward')?.dispatchEvent(new Event('cushing-refresh'));
+        }
+      }
+    }
+    list.addEventListener('cushing-released', e=>{
+      const day = (e.target as HTMLDetailsElement).dataset.releaseDate!;
+      if (day>latest) { latest=day; if (followLatest) select(day); }
+    });
+    list.addEventListener('click', e=>{
+      const summary = e.target instanceof Element ? e.target.closest('summary') : null;
+      const row = summary?.closest<HTMLDetailsElement>('details[data-release-date]');
+      if (!row || !list.contains(row)) return;
+      followLatest=false;
+      if (!row.open) history.replaceState(null,'','#release-'+row.dataset.releaseDate);
+      else history.replaceState(null,'',location.pathname+location.search);
+    });
+    list.addEventListener('toggle', e=>{
+      const row = e.target as HTMLDetailsElement;
+      if (row.open) row.querySelector('cushing-forward')?.dispatchEvent(new Event('cushing-refresh'));
+    },true);
+    window.addEventListener('hashchange',()=>followHash(true));
+    document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); });
+    window.setInterval(()=>{ if (!document.hidden && timeline.isConnected) refresh(); },60_000);
+    // Wait for the status component before delivering its first refresh event.
+    customElements.whenDefined('cushing-forward').then(()=>{ refresh(); followHash(Boolean(location.hash)); });
+  }
+</script>
