@@ -1,5 +1,6 @@
 ---
 import rows from '../../../../data/cushing-eia-releases.json';
+import CushingLiveStatus from '../../../../components/CushingLiveStatus.astro';
 import Icon from '../../../../components/Icon.astro';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 
@@ -28,6 +29,7 @@ function movement(value: string) {
       <div class="results-main prose">
         <section class="sample-output__release-log" aria-labelledby="cushing-cloud-releases">
           <h2 id="cushing-cloud-releases">Forward paper settlements</h2>
+          <CushingLiveStatus dates={releases.map(row => row.date)} />
           <p><a href={settlements}>Open the private trade and P&amp;L ledger</a> (sign-in required).</p>
           {releases.length > 0 ? (
             <ul class="sample-output__release-list">

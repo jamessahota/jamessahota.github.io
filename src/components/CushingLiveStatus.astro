@@ -1,0 +1,81 @@
+---
+const { dates } = Astro.props as {dates: string[]};
+---
+<div class="cushing-live" data-cushing-live>
+  <label for="cushing-status-date">Release date</label>
+  <select id="cushing-status-date" aria-label="Release date for public paper-trade status">
+    {(dates.length ? dates : ['2026-12-09']).map(day => <option value={day}>{day}</option>)}
+  </select>
+  <p class="cushing-live__state" data-state aria-live="polite">Checking verified trade status…</p>
+  <dl data-observation hidden>
+    <dt>Signal recorded</dt><dd data-capture></dd>
+    <dt data-settlement-label hidden>Settlement recorded</dt><dd data-settlement hidden></dd>
+    <dt>Original</dt><dd data-original></dd>
+    <dt>Reversed</dt><dd data-reversed></dd>
+  </dl>
+  <noscript><p>Enable JavaScript to view the live public status.</p></noscript>
+</div>
+<script>
+  import {currentRelease, directionLabel, displayTime, fetchStatus, pendingLabel, releaseLabel, stateLabel, type Report} from '../lib/cushing-status';
+
+  for (const el of document.querySelectorAll<HTMLElement>('[data-cushing-live]')) {
+    const select = el.querySelector<HTMLSelectElement>('select')!;
+    const observation = el.querySelector<HTMLElement>('[data-observation]')!;
+    const title = el.querySelector<HTMLElement>('[data-state]')!;
+    for (const option of select.options) option.text = releaseLabel(option.value);
+    let followingLatest = true;
+    function trackLatest() {
+      const latest = currentRelease(new Date());
+      if (![...select.options].some(item => item.value === latest)) select.add(new Option(releaseLabel(latest), latest), 0);
+      if (followingLatest) select.value = latest;
+    }
+    const seen = new Map<string,Report>();
+    let refreshing = 0;
+    async function refresh() {
+      const request = ++refreshing;
+      trackLatest();
+      const day = select.value;
+      const previous = seen.get(day);
+      const show = (row: Report | null, failed = false) => {
+        if (request !== refreshing) return;
+        observation.hidden = !row;
+        if (!row) { title.textContent = pendingLabel(day, new Date(), failed); return; }
+        title.textContent = stateLabel(row) + (failed ? ' · latest check unavailable' : '');
+        el.querySelector<HTMLElement>('[data-capture]')!.textContent = displayTime(row.captured_at);
+        el.querySelector<HTMLElement>('[data-original]')!.textContent = directionLabel(row.original);
+        el.querySelector<HTMLElement>('[data-reversed]')!.textContent = directionLabel(row.reversed);
+        const end = el.querySelector<HTMLElement>('[data-settlement]')!;
+        end.hidden = !row.settled_at;
+        el.querySelector<HTMLElement>('[data-settlement-label]')!.hidden = end.hidden;
+        end.textContent = row.settled_at ? displayTime(row.settled_at) : '';
+      };
+      if (!previous) { observation.hidden = true; title.textContent = 'Checking verified trade status…'; }
+      try {
+        const result = await fetchStatus(day);
+        if (request !== refreshing) return;
+        if (previous && (!result || result.captured_at !== previous.captured_at || result.original !== previous.original ||
+            (previous.state !== 'captured' && (previous.state !== result.state || previous.settled_at !== result.settled_at)))) {
+          show(previous, true);
+          return;
+        }
+        if (result) seen.set(day,result);
+        show(result);
+      } catch { show(previous ?? null, true); }
+    }
+    select.addEventListener('change', () => { followingLatest = select.value === currentRelease(new Date()); refresh(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+    window.setInterval(() => { if (!document.hidden && el.isConnected) refresh(); }, 60_000);
+    refresh();
+  }
+</script>
+<style>
+  .cushing-live { margin: var(--space-4) 0; }
+  .cushing-live label { display: block; font-weight: 600; margin-bottom: .3rem; }
+  .cushing-live select { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); padding: .45rem .65rem; max-width: 100%; }
+  .cushing-live__state { font-weight: 650; margin-top: var(--space-3); }
+  .cushing-live dl { display: grid; grid-template-columns: minmax(7rem,max-content) 1fr; gap: .35rem 1rem; margin: .65rem 0; }
+  .cushing-live [hidden] { display: none; }
+  .cushing-live dt { color: var(--muted); }
+  .cushing-live dd { margin: 0; }
+  @media(max-width: 370px) { .cushing-live dl { grid-template-columns: 1fr; gap: .15rem; } .cushing-live dd { margin-bottom: .4rem; } }
+</style>
