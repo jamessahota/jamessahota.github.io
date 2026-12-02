@@ -1,0 +1,35 @@
+{
+  "release_date": "2026-11-25",
+  "kind": "historical_replay",
+  "entry_at": "2026-11-25T15:35:00+00:00",
+  "exit_at": "2026-11-25T16:30:00+00:00",
+  "legs": [
+    {
+      "contract": "CLF7",
+      "entry_price": "83.1",
+      "exit_price": "82.94"
+    },
+    {
+      "contract": "CLG7",
+      "entry_price": "81.75",
+      "exit_price": "81.56"
+    }
+  ],
+  "strategies": {
+    "original": {
+      "near_quantity": 1,
+      "far_quantity": -1,
+      "gross_usd": "30.00"
+    },
+    "reversed": {
+      "near_quantity": -1,
+      "far_quantity": 1,
+      "gross_usd": "-30.00"
+    },
+    "seeded_random": {
+      "near_quantity": 1,
+      "far_quantity": -1,
+      "gross_usd": "30.00"
+    }
+  }
+}

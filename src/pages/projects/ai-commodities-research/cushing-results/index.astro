@@ -1,11 +1,16 @@
 ---
+import replayRecord from '../../../../data/cushing-replay-2026-11-25.json';
+import CushingTradeDetails from '../../../../components/CushingTradeDetails.astro';
+import { validateTrade } from '../../../../lib/cushing-trades';
 import rows from '../../../../data/cushing-eia-releases.json';
 import CushingLiveStatus from '../../../../components/CushingLiveStatus.astro';
 import Icon from '../../../../components/Icon.astro';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 
 const description = 'Weekly Cushing inventory releases and the WTI calendar-spread paper trading record.';
-const settlements = 'https://cushing-eia-paper-backup.satohj412.chatgpt.site/settlements';
+// Pinned public projection of the November 25 historical replay. Preserve the originally reported equity returns.
+const replay = validateTrade(replayRecord, '2026-11-25', 'historical_replay');
+const replayReturns = {original:'+0.03%', reversed:'−0.03%', seeded_random:'+0.03%'};
 const releases = (rows as { date: string; change: string; source_url: string }[]).slice().reverse();
 const dates = new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', dateStyle: 'long' });
 function movement(value: string) {
@@ -30,18 +35,17 @@ function movement(value: string) {
         <section class="sample-output__release-log" aria-labelledby="cushing-cloud-releases">
           <h2 id="cushing-cloud-releases">Forward paper settlements</h2>
           <CushingLiveStatus dates={releases.map(row => row.date)} />
-          <p><a href={settlements}>Open the private trade and P&amp;L ledger</a> (sign-in required).</p>
           {releases.length > 0 ? (
             <ul class="sample-output__release-list">
               {releases.map((row) => (
                 <li>
                   <p><strong><time datetime={row.date}>{dates.format(new Date(row.date + 'T12:00:00Z'))}</time></strong></p>
                   <p>Cushing crude inventories <strong>{movement(row.change)}</strong> week over week.</p>
-                  <p class="sample-output__source"><a href={row.source_url}>EIA Table 4</a>{' · '}<a href={settlements + '/' + row.date}>Private settlement and P&amp;L</a></p>
+                  <p class="sample-output__source"><a href={row.source_url}>EIA Table 4</a></p>
                 </li>
               ))}
             </ul>
-          ) : <p class="sample-output__source">Cloud settlement begins with the <a href={settlements + '/2026-12-09'}>9 December 2026 release</a>.</p>}
+          ) : <p class="sample-output__source">Forward reporting begins with the 9 December 2026 release.</p>}
         </section>
         <!-- cushing-release-log:start -->
         <div class="sample-output__release-log" id="cushing-release-log">
@@ -56,23 +60,8 @@ function movement(value: string) {
           <p>Cushing crude stocks fell <strong>2.04%</strong> week over week, from 26.147 million to 25.613 million barrels. Under the preset rule, the draw called for buying January WTI and selling February WTI.</p>
           <p class="sample-output__source"><a href="https://www.eia.gov/petroleum/supply/weekly/archive/2026/2026_11_25/wpsr_2026_11_25.php">Inventory source: EIA Table 4, 25 November 2026</a></p>
           <p>The historical replay used archived minute bars. It sits outside the forward test.</p>
-          <table aria-label="Modeled entry and exit prices in US dollars per barrel">
-            <thead><tr><th scope="col">WTI contract</th><th scope="col">Entry<br>10:35 a.m. ET</th><th scope="col">Exit<br>11:30 a.m. ET</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">January (CLF7)</th><td>$83.10</td><td>$82.94</td></tr>
-              <tr><th scope="row">February (CLG7)</th><td>$81.75</td><td>$81.56</td></tr>
-            </tbody>
-          </table>
-          <p class="sample-output__source">Modeled prices in USD per barrel.</p>
-          <table aria-label="Gross returns on 100,000 dollars of starting paper equity">
-            <thead><tr><th scope="col">Strategy</th><th scope="col">Gross return</th></tr></thead>
-            <tbody>
-              <tr><th scope="row">Original</th><td>+0.03%</td></tr>
-              <tr><th scope="row">Reversed</th><td>−0.03%</td></tr>
-              <tr><th scope="row">Seeded random</th><td>+0.03%</td></tr>
-            </tbody>
-          </table>
-          <p class="sample-output__source">Each strategy models one spread on $100,000 starting paper equity. Gross returns exclude fees and slippage.</p>
+          <CushingTradeDetails trade={replay} returns={replayReturns} />
+          <p class="sample-output__source">Returns use $100,000 of starting paper equity per strategy. <a href="https://cushing-paper-status.satohj412.chatgpt.site/v1/trades/2026-11-25">View the public trade record</a>.</p>
         </section>
       </div>
 

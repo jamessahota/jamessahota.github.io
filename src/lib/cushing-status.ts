@@ -24,7 +24,7 @@ export type Report = {
   reversed: Direction;
 };
 
-function releaseTime(day: string) {
+export function releaseTime(day: string) {
   const winter = Date.parse(day + 'T15:30:00Z');
   return winter - (Number(localHour.format(winter)) - 9) * 3_600_000;
 }
@@ -71,10 +71,14 @@ export function pendingLabel(day: string, now: Date, unavailable = false) {
 export const stateLabel = (s: Report) => s.state === 'captured' ? 'Signal recorded · settlement pending'
     : s.state === 'settled' ? 'Paper trade settled' : s.state === 'no_result' ? 'No verified result' : 'Skipped · no modeled trade';
 
-export async function fetchStatus(day: string, fetcher: typeof fetch = fetch): Promise<Report | null> {
-  const response = await fetcher(relay + '/v1/status/' + day, {credentials:'omit', mode:'cors', redirect:'error',
+export async function readPublicRecord(collection: 'status' | 'trades', day: string, fetcher: typeof fetch): Promise<unknown> {
+  const response = await fetcher(relay + '/v1/' + collection + '/' + day, {credentials:'omit', mode:'cors', redirect:'error',
     referrerPolicy:'no-referrer', cache:'no-store', signal:AbortSignal.timeout(8000)});
   if (response.status === 404) return null;
   if (!response.ok || !response.headers.get('content-type')?.includes('application/json')) throw Error('Status unavailable');
-  return validateStatus(await response.json(), day);
+  return response.json();
+}
+export async function fetchStatus(day: string, fetcher: typeof fetch = fetch): Promise<Report | null> {
+  const raw = await readPublicRecord('status', day, fetcher);
+  return raw === null ? null : validateStatus(raw, day);
 }

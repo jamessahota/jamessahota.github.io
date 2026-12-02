@@ -1,0 +1,38 @@
+---
+import { strategies, strategyNames, tradeCells, type Trade } from '../lib/cushing-trades';
+
+interface Props {trade?: Trade; returns?: Record<(typeof strategies)[number], string>}
+const { trade, returns } = Astro.props;
+const cells = trade ? tradeCells(trade) : {};
+---
+<div class="cushing-trade" data-trade-details hidden={!trade}>
+  <table>
+    <caption>Modeled WTI fills · USD per barrel</caption>
+    <thead><tr><th scope="col">Contract</th><th scope="col">Entry</th><th scope="col">Exit</th></tr></thead>
+    <tbody>{['Nearby', 'Next'].map((label, i) => <tr>
+      <th scope="row">{label} <span data-cell={'contract' + i}>{cells['contract' + i]}</span></th>
+      <td data-cell={'entry' + i}>{cells['entry' + i]}</td><td data-cell={'exit' + i}>{cells['exit' + i]}</td>
+    </tr>)}</tbody>
+  </table>
+  <p class="sample-output__source">Entry <time data-cell="entry_at" datetime={trade?.entry_at}>{cells.entry_at}</time><br/>Exit <time data-cell="exit_at" datetime={trade?.exit_at}>{cells.exit_at}</time></p>
+  <table>
+    <caption>Opening positions and gross paper P&amp;L</caption>
+    <thead><tr><th scope="col">Strategy</th><th scope="col">Nearby</th><th scope="col">Next</th><th scope="col">P&amp;L (USD)</th>{returns && <th scope="col">Return</th>}</tr></thead>
+    <tbody>{strategies.map(key => <tr>
+      <th scope="row">{strategyNames[key]}</th>
+      <td data-cell={key + '_near'}>{cells[key + '_near']}</td><td data-cell={key + '_far'}>{cells[key + '_far']}</td>
+      <td data-cell={key + '_pnl'}>{cells[key + '_pnl']}</td>{returns && <td>{returns[key]}</td>}
+    </tr>)}</tbody>
+  </table>
+  <p class="sample-output__source">One contract per leg, 1,000 barrels per contract. Both positions close at the listed exit prices. Modeled fills use Massive minute bars. Fees and slippage are zero.</p>
+</div>
+<style>
+  .cushing-trade[hidden] { display:none; }
+  .cushing-trade table { table-layout:auto; }
+  .cushing-trade table caption { text-align:left; color:var(--ink); font-weight:650; margin-bottom:.35rem; }
+  .cushing-trade td, .cushing-trade th { overflow-wrap:normal; }
+  @media(max-width:32rem) {
+    .cushing-trade table { font-size:.78rem; }
+    .cushing-trade td, .cushing-trade th { padding:.5rem .15rem; }
+  }
+</style>
