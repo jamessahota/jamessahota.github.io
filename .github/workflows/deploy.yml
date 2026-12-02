@@ -11,6 +11,11 @@ on:
     branches: [main]
   # Allows a manual run from the Actions tab.
   workflow_dispatch:
+    inputs:
+      eia_rehearsal_date:
+        description: Optional past Wednesday to verify against EIA without adding a row
+        type: string
+        required: false
   # 17:30 New York, Monday to Friday: after the close and before futures reopen.
   # The timezone keeps this window correct through daylight-saving changes. Nothing is committed;
   # the refreshed prices go only into the published site.
@@ -44,6 +49,11 @@ jobs:
         with:
           ref: main
       - run: python3 -m unittest discover -s tests -p 'test_cushing_eia.py'
+      - name: Rehearse an official EIA issue
+        if: github.event_name == 'workflow_dispatch' && inputs.eia_rehearsal_date != ''
+        env:
+          RELEASE_DATE: ${{ inputs.eia_rehearsal_date }}
+        run: python3 scripts/cushing_eia.py --rehearse "$RELEASE_DATE"
       - name: Collect dated public EIA releases
         run: python3 scripts/cushing_eia.py
       - name: Preserve the verified public history
