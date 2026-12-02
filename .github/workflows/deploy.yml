@@ -17,6 +17,9 @@ on:
   schedule:
     - cron: '30 17 * * 1-5'
       timezone: America/New_York
+    # Retry the dated EIA release after Wednesday evening settlement.
+    - cron: '13 20 * * 3,4'
+      timezone: America/New_York
 
 permissions:
   contents: read
@@ -29,11 +32,43 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  cushing_public_data:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      revision: ${{ steps.save.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - run: python3 -m unittest discover -s tests -p 'test_cushing_eia.py'
+      - name: Collect dated public EIA releases
+        run: python3 scripts/cushing_eia.py
+      - name: Preserve the verified public history
+        id: save
+        run: |
+          set -eu
+          data=src/data/cushing-eia-releases.json
+          if ! git diff --quiet -- "$data"; then
+            git add -- "$data"
+            test "$(git diff --cached --name-only)" = "$data"
+            git diff --cached --check
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Record verified public EIA releases"
+            git push origin HEAD:refs/heads/main
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: cushing_public_data
+    if: ${{ !cancelled() && (needs.cushing_public_data.result == 'success' || needs.cushing_public_data.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.cushing_public_data.outputs.revision || github.sha }}
       - name: Restore last verified market observations
         uses: actions/cache/restore@v5
         with:
