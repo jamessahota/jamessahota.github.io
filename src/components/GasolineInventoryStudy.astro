@@ -1,0 +1,70 @@
+---
+import study from '../../public/data/gasoline-inventory/study.json';
+
+const totals = study.summary;
+const feed = totals.gasoline_feed_receipts;
+const native = totals.exchange_spread_comparison;
+const trades = study.events.filter(e => e.paper_trade).toReversed();
+const usd = (n: string | null) => n === null ? '—' : new Intl.NumberFormat('en-US', {style:'currency', currency:'USD', signDisplay:'exceptZero'}).format(Number(n));
+const integer = (v: number) => v.toLocaleString('en-US', {signDisplay:'exceptZero'});
+const time = (v: string) => new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v));
+const surveyTime = (v: string) => new Intl.DateTimeFormat('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(v));
+const counts = totals.status_counts as Record<string, number>;
+const ledger = '/data/gasoline-inventory/study.json';
+---
+<section id="gasoline-inventory" class="block inventory-study" aria-labelledby="inventory-heading">
+  <h2 id="inventory-heading">Gasoline inventories vs. WTI</h2>
+  <p class="context">Historical paper trades · 2 April 2025 to 2 December 2026 · One gasoline contract against one WTI contract</p>
+  <p class="setup">When US gasoline stocks rose less or fell more than analysts expected, the rule bought gasoline and sold WTI. A larger build or smaller draw reversed the legs.</p>
+  <dl class="study-metrics">
+    <div><dt>Total paper P&amp;L</dt><dd>{usd(totals.paper_sum_usd)}</dd></div>
+    <div><dt>Average per trade</dt><dd>{usd(totals.paper_mean_usd)}</dd></div>
+    <div><dt>Median per trade</dt><dd>{usd(totals.paper_median_usd)}</dd></div>
+    <div><dt>Winning / losing trades</dt><dd>{totals.wins} / {totals.losses}</dd></div>
+  </dl>
+  <p class="setup">Each leg fills at its first traded price in the first shared minute after a timestamped gasoline report and a one-second decision delay. The exit uses the same price rule one hour later. Fees, commissions and modeled slippage are zero.</p>
+  <details>
+    <summary><strong>Coverage and release timing</strong><span>{totals.paper_count} paper trades from {totals.release_count} releases</span></summary>
+    <div class="study-notes">
+      <p>{totals.survey_count} releases had an analyst survey published before the release. On {totals.timed_signal_count} dates, a timestamped report gave enough detail to take a position. {totals.paper_count} had paired entry and exit prices. Each observation contributes one spread to the total.</p>
+      {totals.dow_jones_survey.count < totals.paper_count && <p>The {totals.dow_jones_survey.count} trades using the Dow Jones survey alone produced {usd(totals.dow_jones_survey.sum_usd)}. Other weeks use a separately identified, pre-release analyst survey.</p>}
+      <p>{totals.year_results.map(value => <span class="year-result">{value.year} · {value.count} trades · {usd(value.pnl_usd)}</span>)}</p>
+      <p>Among {totals.schedule_matched_count} trades with a verified scheduled release time, the median entry came {totals.median_entry_minutes_after_schedule} minutes later. For {feed.count} trades the archive records the gasoline figure’s arrival to the millisecond. Those first-minute paper fills produced {usd(feed.sum_usd)} combined. Other dates use the earliest verifiable public report we found.</p>
+      {native.count > 0 && <p>On {native.count} dates the exchange-listed gasoline–WTI spread itself traded in both qualifying windows. Using those spread trades gave {usd(native.spread_pnl_usd)}, compared with {usd(native.leg_pnl_usd)} from trading the two legs separately on the same dates.</p>}
+      <p>{counts.missing_pre_release_survey || 0} releases lacked a verified survey, {counts.no_verified_signal_time || 0} lacked a verified signal time, and {counts.missing_price_pair || 0} lacked paired prices. The ledger includes every release and its status.</p>
+      <p>The ledger links each pre-release analyst survey and each dated EIA report. Futures prices come from Massive’s NYMEX one-minute trade bars. Same-day contract records establish the nearest common delivery month, with more than seven days to either expiry. The fill rule allows one extra minute for both legs to trade.</p>
+    </div>
+  </details>
+  <details>
+    <summary><strong>Paper trade ledger</strong><span>Forecasts, fills and P&amp;L by leg</span></summary>
+    <div class="table-scroll" role="region" aria-label="Gasoline and WTI paper trades" tabindex="0">
+      <table>
+        <caption>Inventory changes in thousands of barrels. Times in New York. Gasoline in dollars per gallon and WTI in dollars per barrel.</caption>
+        <thead><tr><th scope="col">Release</th><th scope="col">Survey / EIA</th><th scope="col">Gasoline side</th><th scope="col">Entry / exit</th><th scope="col">Gasoline fills</th><th scope="col">WTI fills</th><th scope="col">Gasoline P&amp;L</th><th scope="col">WTI P&amp;L</th><th scope="col">Spread P&amp;L</th></tr></thead>
+        <tbody>{trades.map(row => {const p = row.paper_trade!; return <tr>
+          <th scope="row">{row.release_date}<small><a href={row.receipt!.source_url}>Report by {time(row.receipt!.observed_by_utc)}</a></small></th>
+          <td><a href={row.survey!.source_url}>{integer(row.survey!.forecast_change_thousand_bbl)}</a> / <a href={row.source_url}>{integer(row.actual_change_thousand_bbl)}</a><small>Survey {surveyTime(row.survey!.published_at_utc)}</small></td>
+          <td>{row.surprise_thousand_bbl! < 0 ? 'Long' : 'Short'}</td>
+          <td>{time(p.entry.window_start_utc)} / {time(p.exit.window_start_utc)}</td>
+          <td>{p.contracts.RB.ticker}<br/>{p.entry.RB.open} / {p.exit.RB.open}</td>
+          <td>{p.contracts.CL.ticker}<br/>{p.entry.CL.open} / {p.exit.CL.open}</td>
+          <td>{usd(p.gasoline_pnl_usd)}</td><td>{usd(p.wti_pnl_usd)}</td><td>{usd(p.pnl_usd)}</td>
+        </tr>})}</tbody>
+      </table>
+    </div>
+  </details>
+  <p class="subtext"><a href={ledger}>Download the release ledger and source timestamps (JSON)</a></p>
+</section>
+<style>
+.inventory-study { border-top:1px solid var(--ink); padding-top:1.5rem; }
+.setup,.study-notes { max-width:75ch; color:var(--ink-2); font-size:var(--text-sm); }
+.setup { margin:.85rem 0 1.25rem; }
+.study-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr)); border-block:1px solid var(--line); padding:1rem 0; gap:.85rem; }
+.study-metrics dt { color:var(--muted); font-size:var(--text-xs); }
+.study-metrics dd { font:550 clamp(1.1rem,2vw,1.6rem) var(--mono); }
+.study-notes { padding-bottom:.9rem; } .study-notes p+p { margin-top:.6rem; }
+.year-result { display:inline-block; margin-right:1.25rem; font-weight:550; }
+td small { display:block; font-size:.68rem; color:var(--muted); }
+caption { text-align:left; color:var(--muted); font-size:var(--text-xs); margin-bottom:.75rem; }
+.inventory-study .subtext { margin-top:.8rem; }
+</style>

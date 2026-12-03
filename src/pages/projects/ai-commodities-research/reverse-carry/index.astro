@@ -2,6 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import GasolineInventoryStudy from '../../../../components/GasolineInventoryStudy.astro';
 import Icon from '../../../../components/Icon.astro';
 import { h } from 'preact';
 import renderToString from 'preact-render-to-string';
@@ -18,7 +19,7 @@ const snapshotPath=resolve('public',gasStaticPath.slice(1));
 const gas: GasRecord=JSON.parse(await readFile(snapshotPath,'utf8'));
 validateGasFeed(gas);
 const description = 'Compare reverse carry and a seasonal Henry Hub gas spread using timestamped paper signals, fills, returns and drawdowns.';
-const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],['portfolios','Reverse carry'],['journal','Reverse-carry ledger']];
+const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],['portfolios','Reverse carry'],['journal','Reverse-carry ledger'],['gasoline-inventory','Gasoline vs. WTI study']];
 ---
 <BaseLayout title="Daily energy paper trading" description={description} ogType="article">
   <article class="record container" data-as-of={feed.as_of_session} data-event-sha256={latest.event_sha256}>
@@ -57,6 +58,7 @@ const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],[
         <div><h3>Calculate portfolio returns</h3><p>Each day’s return is its P&amp;L divided by equity at the previous settlement. Daily averages use the arithmetic mean of the measured sessions, starting with the first settlement after a position opens and including measured days with zero P&amp;L. Cumulative return is total P&amp;L divided by the $1 million opening balance.</p></div>
       </div>
     </section>
+    <GasolineInventoryStudy />
     <footer class="source-bar"><strong>Sources</strong><span>Reverse-carry signals and account values come from the <a data-record-source href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
   </article>
 </BaseLayout>
