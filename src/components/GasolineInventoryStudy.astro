@@ -1,5 +1,11 @@
 ---
 import study from '../../public/data/gasoline-inventory/study.json';
+import launch from '../../public/data/gasoline-inventory/forward-launch.json';
+import GasolineForward from './GasolineForward';
+import { gasolineRuleSha, validateForward, type ForwardRecord } from '../lib/gasoline-forward';
+
+const initial = launch as ForwardRecord | null;
+if (initial) validateForward(initial, gasolineRuleSha);
 
 const totals = study.summary;
 const feed = totals.gasoline_feed_receipts;
@@ -14,8 +20,10 @@ const ledger = '/data/gasoline-inventory/study.json';
 ---
 <section id="gasoline-inventory" class="block inventory-study" aria-labelledby="inventory-heading">
   <h2 id="inventory-heading">Gasoline inventories vs. WTI</h2>
-  <p class="context">Historical paper trades · 2 April 2025 to 2 December 2026 · One gasoline contract against one WTI contract</p>
-  <p class="setup">When US gasoline stocks rose less or fell more than analysts expected, the rule bought gasoline and sold WTI. A larger build or smaller draw reversed the legs.</p>
+  <p class="setup">When US gasoline inventories rise less or fall more than analysts expected, buy gasoline and sell WTI. A larger build or smaller draw calls for selling gasoline and buying WTI.</p>
+  <GasolineForward initial={initial} client:load />
+  <h3 class="history-heading">Historical study</h3>
+  <p class="context">2 April 2025 to 2 December 2026 · Original entry · One-hour hold</p>
   <dl class="study-metrics">
     <div><dt>Total paper P&amp;L</dt><dd>{usd(totals.paper_sum_usd)}</dd></div>
     <div><dt>Average per trade</dt><dd>{usd(totals.paper_mean_usd)}</dd></div>
@@ -67,4 +75,11 @@ const ledger = '/data/gasoline-inventory/study.json';
 td small { display:block; font-size:.68rem; color:var(--muted); }
 caption { text-align:left; color:var(--muted); font-size:var(--text-xs); margin-bottom:.75rem; }
 .inventory-study .subtext { margin-top:.8rem; }
+.history-heading { margin:2rem 0 .35rem; font-size:1.45rem; }
+.inventory-study :global(#gasoline-forward) { scroll-margin-top:calc(var(--header-height) + 1rem); border-block:1px solid var(--line); padding:1.25rem 0; }
+.inventory-study :global(#gasoline-forward h3) { font-size:1.45rem; }
+.inventory-study :global(.forward-metrics) { grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); }
+.inventory-study :global(.release-facts) { display:grid; gap:.85rem; margin:1rem 0; }
+.inventory-study :global(.release-facts dt) { font-size:.9rem; color:var(--muted); }
+.inventory-study :global(.release-facts dd small), .inventory-study :global(#gasoline-forward td small) { display:block; color:var(--muted); font-size:.85rem; }
 </style>

@@ -1,0 +1,38 @@
+{
+  "schema": "gasoline-inventory-forward-v1",
+  "rule_id": "gasoline-wti-eia-delay15-hold60-forward-v1",
+  "rule_sha256": "b9eb9a6a552e46aecf99af2ffca3ce5f498ffc7faeee715341254c987c5aa62e",
+  "frozen_at_utc": "2026-12-03T23:49:35.432Z",
+  "first_release_date": "2026-12-09",
+  "target_eligible": 20,
+  "eligible_count": 0,
+  "settled_count": 0,
+  "review_status": "collecting",
+  "cumulative_pnl_usd": null,
+  "drawdown_usd": null,
+  "max_drawdown_usd": null,
+  "transaction_cost_usd": "0.00",
+  "releases": [
+    {
+      "release_date": "2026-12-09",
+      "scheduled_at_utc": "2026-12-09T15:30:00.000Z",
+      "status": "awaiting_forecast",
+      "reason": null,
+      "eligible": false,
+      "forecast": null,
+      "actual": null,
+      "signal": null,
+      "signal_recorded_at_utc": null,
+      "contracts": null,
+      "entry_target_utc": null,
+      "exit_target_utc": null,
+      "entry": null,
+      "exit": null,
+      "gasoline_pnl_usd": null,
+      "wti_pnl_usd": null,
+      "pnl_usd": null,
+      "cumulative_pnl_usd": null,
+      "drawdown_usd": null
+    }
+  ]
+}

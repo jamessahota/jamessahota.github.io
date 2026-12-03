@@ -18,8 +18,8 @@ const latest = feed.sessions.at(-1)!;
 const snapshotPath=resolve('public',gasStaticPath.slice(1));
 const gas: GasRecord=JSON.parse(await readFile(snapshotPath,'utf8'));
 validateGasFeed(gas);
-const description = 'Compare reverse carry and a seasonal Henry Hub gas spread using timestamped paper signals, fills, returns and drawdowns.';
-const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],['portfolios','Reverse carry'],['journal','Reverse-carry ledger'],['gasoline-inventory','Gasoline vs. WTI study']];
+const description = 'Track reverse carry, the seasonal Henry Hub spread and the weekly gasoline inventory trade with timestamped paper signals, fills, P&L and drawdowns.';
+const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],['portfolios','Reverse carry'],['journal','Reverse-carry ledger'],['gasoline-inventory','Gasoline vs. WTI']];
 ---
 <BaseLayout title="Daily energy paper trading" description={description} ogType="article">
   <article class="record container" data-as-of={feed.as_of_session} data-event-sha256={latest.event_sha256}>
