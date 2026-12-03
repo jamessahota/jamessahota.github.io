@@ -50,6 +50,9 @@ export interface TrackRecord {
   as_of_session: string;
   updated_at_utc: string;
   reference_capital_usd: string;
+  mandate_sha256: string;
+  transaction_cost_usd: string;
+  collateral_income_usd: string;
   sessions: Session[];
 }
 
@@ -74,7 +77,7 @@ function ledgerAmount(value: string, field: string): number {
 
 // Ledger values are Python Decimal strings, including scientific notation for small amounts.
 // Align the decimal places before adding so even sub-cent differences remain visible to validation.
-function exactSumEquals(values: string[], expected: string): boolean {
+export function exactSumEquals(values: string[], expected: string): boolean {
   const amounts = [expected, ...values].map(value => {
     const parts = typeof value === 'string' && /^([+-]?)(\d+)(?:\.(\d+))?(?:e([+-]?\d+))?$/i.exec(value);
     if (!parts) throw new Error('Invalid decimal in the paper ledger.');
@@ -99,7 +102,7 @@ export function samePositions(left: Positions, right: Positions): boolean {
 export const attributionMarkets = ['NG', 'RB', 'CL'] as const;
 type Market = typeof attributionMarkets[number];
 
-function checkedMarketPnl(session: Session, book: Book) {
+export function checkedMarketPnl(session: Session, book: Book) {
   const account = session.books[book];
   const amounts = account.daily_market_pnl_usd;
   const eligible = attributionMarkets.filter(root => root !== 'CL' || book === 'with_wti');

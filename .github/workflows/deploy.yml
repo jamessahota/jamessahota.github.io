@@ -12,6 +12,11 @@ on:
   # Allows a manual run from the Actions tab.
   workflow_dispatch:
     inputs:
+      reverse_carry_only:
+        description: Sync and deploy the cloud reverse-carry record
+        required: false
+        type: boolean
+        default: false
       eia_rehearsal_date:
         description: Optional past Wednesday to verify against EIA without adding a row
         type: string
@@ -20,6 +25,9 @@ on:
   # The timezone keeps this window correct through daylight-saving changes. Nothing is committed;
   # the refreshed prices go only into the published site.
   schedule:
+    # Mirror the private runner's four weekday checks into the permanent public download.
+    - cron: '45 7,11,14,20 * * 1-5'
+      timezone: America/Chicago
     - cron: '30 17 * * 1-5'
       timezone: America/New_York
     # Retry the dated EIA release after Wednesday evening settlement.
@@ -38,7 +46,7 @@ concurrency:
 
 jobs:
   cushing_public_data:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'schedule' && github.event.schedule != '45 7,11,14,20 * * 1-5') || (github.event_name == 'workflow_dispatch' && !inputs.reverse_carry_only))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -70,15 +78,53 @@ jobs:
           fi
           echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+  reverse_carry_public_data:
+    if: github.ref == 'refs/heads/main' && (github.event.schedule == '45 7,11,14,20 * * 1-5' || (github.event_name == 'workflow_dispatch' && inputs.reverse_carry_only))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      deploy: ${{ steps.sync.outputs.deploy }}
+      revision: ${{ steps.save.outputs.revision }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: main
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - name: Verify both cloud portfolios and the full published prefix
+        id: sync
+        run: node scripts/sync-reverse-carry.mjs
+      - name: Check the rendered tracker before publishing an extension
+        run: |
+          if ! git diff --quiet -- public/data/reverse-carry/track-record.json; then
+            npm ci --no-fund --no-audit
+            npm run verify
+          fi
+      - name: Preserve the verified public record
+        id: save
+        run: |
+          set -eu
+          data=public/data/reverse-carry/track-record.json
+          if ! git diff --quiet -- "$data"; then
+            git add -- "$data"
+            test "$(git diff --cached --name-only)" = "$data"
+            git diff --cached --check
+            git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Mirror the verified reverse-carry paper record"
+            git push origin HEAD:refs/heads/main
+          fi
+          echo "revision=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
-    needs: cushing_public_data
-    if: ${{ !cancelled() && (needs.cushing_public_data.result == 'success' || needs.cushing_public_data.result == 'skipped') }}
+    needs: [cushing_public_data, reverse_carry_public_data]
+    if: ${{ !cancelled() && (needs.cushing_public_data.result == 'success' || needs.cushing_public_data.result == 'skipped') && (needs.reverse_carry_public_data.result == 'success' || needs.reverse_carry_public_data.result == 'skipped') && needs.reverse_carry_public_data.outputs.deploy != 'false' }}
     runs-on: ubuntu-latest
     steps:
       - name: Check out the repository
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.cushing_public_data.outputs.revision || github.sha }}
+          ref: ${{ needs.reverse_carry_public_data.outputs.revision || needs.cushing_public_data.outputs.revision || github.sha }}
       - name: Restore last verified market observations
         uses: actions/cache/restore@v5
         with:

@@ -1,5 +1,6 @@
 // @ts-check
 import { defineConfig, fontProviders } from 'astro/config';
+import preact from '@astrojs/preact';
 
 // The public address of the site. This is the only place the build reads it from.
 // (It is also written on the share image: see scripts/share-image.html.)
@@ -12,6 +13,7 @@ const monoFiles = '@fontsource-variable/geist-mono/files';
 
 export default defineConfig({
   site: SITE_URL,
+  integrations: [preact()],
   trailingSlash: 'always',
   build: { format: 'directory' },
   devToolbar: { enabled: false },

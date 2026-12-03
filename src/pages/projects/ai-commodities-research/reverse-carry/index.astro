@@ -3,69 +3,15 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import Icon from '../../../../components/Icon.astro';
-import ReverseCarryChart from '../../../../components/ReverseCarryChart.astro';
-import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, portfolioReturns, measuredDailyAverages, samePositions, dailyAttribution, sameAttribution, attributionMarkets, type Book, type Session, type TrackRecord } from '../../../../lib/reverse-carry';
+import { h } from 'preact';
+import renderToString from 'preact-render-to-string';
+import { ReverseCarryBooks } from '../../../../components/ReverseCarryBooks';
+import { day, timestamp, type TrackRecord } from '../../../../lib/reverse-carry';
+import { staticPath as dataPath, validateRecord } from '../../../../lib/reverse-carry-feed';
 
-const dataPath = '/data/reverse-carry/track-record.json';
-const feed: TrackRecord = JSON.parse(await readFile(resolve('public', dataPath.slice(1)), 'utf8'));
-const latest = feed.sessions.at(-1);
-if (feed.schema !== 'reverse-carry-public-v1' || !latest || latest.session !== feed.as_of_session) {
-  throw new Error('Missing or inconsistent reverse-carry paper record.');
-}
-const history = [...feed.sessions].reverse();
-const firstResults = firstResultIndices(feed.sessions);
-const latestIndex = feed.sessions.length - 1;
-function performance(index: number, book: Book) {
-  const session = feed.sessions[index];
-  const account = session.books[book];
-  const status = paperStatus(session, book, index >= firstResults[book]);
-  const returns = portfolioReturns(feed, index, book, firstResults[book]);
-  const missingReturn = status ? 'Pending' : 'Unavailable';
-  const formatReturn = (value: number | null) => value === null ? missingReturn : percent(value);
-  return {
-    account, status,
-    dailyPnl: status ? 'Pending' : usd(account.daily_pnl_usd),
-    dailyReturn: formatReturn(returns.daily),
-    cumulativePnl: status ? 'Pending' : usd(account.cumulative_pnl_usd),
-    cumulativeReturn: formatReturn(returns.cumulative),
-    drawdown: status ? 'Pending' : percent(account.drawdown_pct),
-    maxDrawdown: status ? 'Pending' : percent(account.max_drawdown_pct),
-  };
-}
-const signal = latest.signal;
-const matchingHoldings = (s: Session) => samePositions(s.books.with_wti.positions, s.books.without_wti.positions);
-const matchedThroughout = feed.sessions.every(matchingHoldings);
-const anyPositions = feed.sessions.some(s => !samePositions(s.books.with_wti.positions, {}));
-const holdingsNote = matchedThroughout && anyPositions
-  ? 'Both portfolios have held the same positions through ' + day(latest.session) + '.'
-  : matchedThroughout ? 'Both portfolios are awaiting their first position.'
-  : matchingHoldings(latest) ? 'Both portfolios held the same positions at the ' + day(latest.session) + ' settlement.' : null;
-function matchingPerformance(s: Session, index: number) {
-  const a = s.books.with_wti, b = s.books.without_wti;
-  const fields = ['daily_pnl_usd', 'cumulative_pnl_usd', 'equity_usd', 'drawdown_pct', 'max_drawdown_pct'] as const;
-  return fields.every(k => a[k] === b[k]) &&
-    feed.sessions[index - 1]?.books.with_wti.equity_usd === feed.sessions[index - 1]?.books.without_wti.equity_usd &&
-    paperStatus(s, 'with_wti', index >= firstResults.with_wti) === paperStatus(s, 'without_wti', index >= firstResults.without_wti);
-}
-function matchingTargets(s: Session) {
-  const targets = s.signal.books;
-  return !!targets.with_wti && !!targets.without_wti && samePositions(targets.with_wti.positions, targets.without_wti.positions);
-}
-const averages = {
-  with_wti: measuredDailyAverages(feed, 'with_wti', firstResults.with_wti),
-  without_wti: measuredDailyAverages(feed, 'without_wti', firstResults.without_wti),
-};
-const sharedCard = matchingHoldings(latest) && matchingPerformance(latest, latestIndex)
-  && averages.with_wti.count === averages.without_wti.count
-  && averages.with_wti.pnl === averages.without_wti.pnl
-  && averages.with_wti.dailyReturn === averages.without_wti.dailyReturn;
-const sharedTargets = matchingTargets(latest);
-const charts = [
-  {title:'Equity over time', metric:'equity_usd'},
-  {title:'Drawdown from peak', metric:'drawdown_pct'},
-] as const;
-const chartMatches = (metric: typeof charts[number]['metric']) => (metric === 'equity_usd' || firstResults.with_wti === firstResults.without_wti)
-  && feed.sessions.every(s => s.books.with_wti[metric] === s.books.without_wti[metric]);
+const feed: TrackRecord = JSON.parse(await readFile(resolve('public',dataPath.slice(1)), 'utf8'));
+validateRecord(feed);
+const latest = feed.sessions.at(-1)!;
 const description = 'Follow two forward-tested energy futures portfolios with and without WTI. Compare timestamped signals, paper fills, daily P&L and drawdowns.';
 const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'], ['journal','Daily ledger'], ['method','Trading rule']];
 ---
@@ -81,8 +27,8 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
         </div>
         <dl class="dateline">
           <div><dt>Inception</dt><dd><time datetime={feed.inception_session}>{day(feed.inception_session)}</time></dd></div>
-          <div><dt>Latest settlement</dt><dd><time datetime={feed.as_of_session}>{day(feed.as_of_session)}</time></dd></div>
-          <div><dt>Recorded through</dt><dd><time datetime={feed.updated_at_utc}>{timestamp(feed.updated_at_utc)}</time></dd></div>
+          <div><dt>Latest settlement</dt><dd><time data-session-date datetime={feed.as_of_session}>{day(feed.as_of_session)}</time></dd></div>
+          <div><dt>Recorded through</dt><dd><time data-record-time datetime={feed.updated_at_utc}>{timestamp(feed.updated_at_utc)}</time></dd></div>
         </dl>
       </div>
       <nav class="jumps" aria-label="Track record sections">
@@ -90,147 +36,7 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
       </nav>
     </header>
 
-    <section id="portfolios" class="block" aria-labelledby="portfolio-heading">
-      <div class="section-line">
-        <h2 id="portfolio-heading">Portfolio performance</h2>
-        <label class="compare-control" for="compare-without-wti">
-          <input type="checkbox" id="compare-without-wti" aria-controls="portfolio-results latest-signal journal" />
-          Compare without WTI
-        </label>
-      </div>
-      <p class="context">Each book starts with $1 million in simulated equity. Trading costs and collateral interest are zero. All amounts are in US dollars.</p>
-      {holdingsNote && <p class="comparison-note" data-compare-only>{holdingsNote}</p>}
-      <div id="portfolio-results">
-      <div class="book-grid">
-        {(sharedCard ? books.slice(0,1) : books).map((book,i) => {
-          const p = performance(latestIndex, book.id);
-          const {account: a, status} = p;
-          const average = averages[book.id];
-          return <section class:list={['book', { 'book--second': i === 1 }]} data-compare-only={i === 1 || undefined} aria-labelledby={'name-' + book.id}>
-            <h3 id={'name-' + book.id}>{book.name}</h3><p class="universe">{book.markets}</p>
-            {status && <p class="paper-status">{status}</p>}
-            <dl class="metrics">
-              <div class="equity"><dt>{latestIndex === 0 ? 'Opening balance' : 'Portfolio equity'}</dt><dd>{usd(a.equity_usd)}</dd></div>
-              <div><dt>Cumulative P&amp;L</dt><dd>{p.cumulativePnl}</dd></div>
-              <div><dt>Cumulative return</dt><dd>{p.cumulativeReturn}</dd></div>
-              <div><dt>P&amp;L on {day(latest.session)}</dt><dd>{p.dailyPnl}</dd></div>
-              <div><dt>Return on {day(latest.session)}</dt><dd>{p.dailyReturn}</dd></div>
-              <div><dt>Average daily P&amp;L</dt><dd>{average.pnl === null ? 'Pending' : usd(average.pnl)}</dd></div>
-              <div><dt>Average daily return</dt><dd>{average.dailyReturn === null ? (average.count ? 'Unavailable' : 'Pending') : percent(average.dailyReturn)}</dd></div>
-              <div><dt>Current drawdown</dt><dd>{p.drawdown}</dd></div>
-              <div><dt>Max drawdown</dt><dd>{p.maxDrawdown}</dd></div>
-            </dl>
-            {average.count > 0 && <p class="subtext">Daily averages cover {average.count} measured {average.count === 1 ? 'session' : 'sessions'}.</p>}
-            {(i === 0 || !matchingHoldings(latest)) && <div class="holdings">
-              <strong>Held after settlement</strong>
-              {Object.keys(a.positions).length ? <ul>{Object.entries(a.positions).map(([ticker, qty]) => <li>{direction(qty)} {quantity(qty)} <b>{ticker}</b></li>)}</ul> : <span>Flat · 0 contracts</span>}
-            </div>}
-          </section>;
-        })}
-      </div>
-      {!charts.every(c => chartMatches(c.metric)) && <div class="legend" data-compare-only><span><i></i>With WTI</span><span><i></i>Without WTI</span></div>}
-      <div class="plots">
-        {charts.map(c => chartMatches(c.metric)
-          ? <ReverseCarryChart {...c} sessions={feed.sessions} firstResults={firstResults} />
-          : <><div data-primary-only><ReverseCarryChart {...c} sessions={feed.sessions} firstResults={firstResults} /></div>
-              <div data-compare-only><ReverseCarryChart {...c} compare sessions={feed.sessions} firstResults={firstResults} /></div></>)}
-      </div>
-      </div>
-    </section>
-    <section id="latest-signal" class="block" aria-labelledby="signal-heading">
-      <h2 id="signal-heading">Latest signal</h2>
-      <p class="context">We rank the markets once per trading day using their settlement prices. The next session’s settlement is the paper fill price. Morning checks can pick up a delayed settlement and preserve any signal already recorded.</p>
-      {signal.status === 'recorded' && signal.recorded_at_utc ? <>
-        <p class="context">Recorded <strong><time datetime={signal.recorded_at_utc}>{timestamp(signal.recorded_at_utc)}</time></strong> for the <strong><time datetime={signal.settlement_at_utc}>{timestamp(signal.settlement_at_utc)}</time></strong> paper settlement. The quantities below are target contracts.</p>
-        <div class="table-scroll" tabindex="0" role="region" aria-label="Latest market rankings and target contracts">
-          <table>
-            <caption class="visually-hidden">Latest annualised carry scores and target holdings for each portfolio</caption>
-            <thead><tr><th scope="col">Market</th><th scope="col">Curve pair</th><th scope="col">Annualised carry</th><th scope="col">{sharedTargets
-              ? <><span data-primary-only>With WTI target</span><span data-compare-only>Target contracts</span></> : 'With WTI target'}</th>{!sharedTargets && <th scope="col" data-compare-only>Without WTI target</th>}</tr></thead>
-            <tbody>{Object.entries(signal.curves).sort(([,a],[,b]) => Number(a.annualized_carry ?? Infinity) - Number(b.annualized_carry ?? Infinity)).map(([root,c]) =>
-              <tr><th scope="row">{markets[root]}<small>{c.trade_contract}</small></th><td>{c.near} / {c.deferred}</td><td>{c.annualized_carry === null ? 'Unavailable' : percent(Number(c.annualized_carry) * 100)}</td>
-                {(sharedTargets ? books.slice(0,1) : books).map(book => {
-                  const target = signal.books[book.id];
-                  const qty = target?.positions[c.trade_contract] ?? '0';
-                  return <td data-compare-only={book.id === 'without_wti' || undefined}>{target && Object.hasOwn(target.weights, root) ? <span class:list={['side',{ active:Number(qty) !== 0 }]}>{direction(qty)}{Number(qty) !== 0 && ' ' + quantity(qty)}</span> : 'Outside portfolio'}</td>;
-                })}
-              </tr>)}</tbody>
-          </table>
-        </div>
-      </> : <p class="context">The signal deadline for {day(signal.for_session)} passed. Existing positions carry forward.</p>}
-    </section>
-
-    <section id="journal" class="block" aria-labelledby="journal-heading">
-      <div class="section-line"><h2 id="journal-heading">Daily ledger</h2><a href={dataPath} download class="arrow-link">Download record (JSON)<Icon name="download" /></a></div>
-      <p class="context">Select a settlement date to see the day’s results, paper fills and targets for the next session. All timestamps use New York time.</p>
-      <div class="sessions">
-        {history.map((s,index) => {
-          const sessionIndex = latestIndex - index;
-          const rows = books.map(({id, name}) => ({id, name, ...performance(sessionIndex, id)}));
-          const sharedPerformance = matchingPerformance(s, sessionIndex);
-          const sharedFills = JSON.stringify(s.books.with_wti.trades) === JSON.stringify(s.books.without_wti.trades)
-            && s.books.with_wti.entry_status === s.books.without_wti.entry_status;
-          const sharedNext = matchingTargets(s);
-          const heldSame = sessionIndex === 0 || matchingHoldings(feed.sessions[sessionIndex - 1]);
-          const sharedAmounts = heldSame && sameAttribution(s, !rows[0].status, !rows[1].status);
-          const amounts = rows.map(p => dailyAttribution(s, p.id, !p.status));
-          const summary = (p: typeof rows[number]) => p.status ?? (p.account.trades.length === 1 ? '1 paper fill' : p.account.trades.length + ' paper fills');
-          return <details open={index === 0} id={'session-' + s.session}>
-          <summary><strong><time datetime={s.session}>{day(s.session)}</time></strong><span>{summary(rows[0])}</span>
-            {summary(rows[0]) !== summary(rows[1]) && <span data-compare-only>Without WTI · {summary(rows[1])}</span>}</summary>
-          <div class="session-body">
-            <h3>Balances and trading performance</h3>
-            <div class="table-scroll" tabindex="0" role="region" aria-label={'Balances and trading performance on ' + s.session}>
-              <table>
-                <caption class="visually-hidden">Dollar P&amp;L, percentage returns, equity and drawdowns on {day(s.session)}</caption>
-                <thead><tr><th scope="col">Portfolio</th><th scope="col">Daily P&amp;L</th><th scope="col">Daily return</th><th scope="col">Cumulative P&amp;L</th><th scope="col">Cumulative return</th><th scope="col">Equity</th><th scope="col">Drawdown</th><th scope="col">Max drawdown</th></tr></thead>
-                <tbody>{(sharedPerformance ? rows.slice(0,1) : rows).map(p => <tr data-compare-only={p.id === 'without_wti' || undefined}>
-                  <th scope="row">{sharedPerformance ? <><span data-primary-only>{p.name}</span><span data-compare-only>Both portfolios</span></> : p.name}{p.status && <small>{p.status}</small>}</th>
-                  <td>{p.dailyPnl}</td><td>{p.dailyReturn}</td>
-                  <td>{p.cumulativePnl}</td><td>{p.cumulativeReturn}</td>
-                  <td>{usd(p.account.equity_usd)}</td>
-                  <td>{p.drawdown}</td><td>{p.maxDrawdown}</td>
-                </tr>)}</tbody>
-              </table>
-            </div>
-            <h3>Daily P&amp;L by market</h3>
-            <div class="table-scroll attribution" tabindex="0" role="region" aria-label={'Daily P&L by market on ' + s.session}>
-              <table>
-                <caption class="visually-hidden">Settlement-to-settlement P&amp;L by market on {day(s.session)}</caption>
-                <thead><tr><th scope="col">Market</th><th scope="col">{sharedAmounts
-                  ? <><span data-primary-only>With WTI</span><span data-compare-only>Both portfolios</span></> : 'With WTI'}</th>
-                  {!sharedAmounts && <th scope="col" data-compare-only>Without WTI</th>}</tr></thead>
-                <tbody>{attributionMarkets.map(root => <tr data-market={root}>
-                  <th scope="row">{markets[root]}{root === 'CL' && sharedAmounts && <small data-compare-only>Excluded from the portfolio without WTI</small>}</th>
-                  <td data-book="with_wti">{amounts[0][root]}</td>
-                  {!sharedAmounts && <td data-book="without_wti" data-compare-only>{amounts[1][root]}</td>}
-                </tr>)}</tbody>
-              </table>
-            </div>
-            <div class="session-columns">
-              <div><h3>Paper fills</h3><p class="subtext">Settlement <time datetime={s.settlement_at_utc}>{timestamp(s.settlement_at_utc)}</time></p>
-                {(sharedFills ? books.slice(0,1) : books).map(b => <div class="book-entry" data-compare-only={b.id === 'without_wti' || undefined}>{!sharedFills && <h4 data-compare-only>{b.name}</h4>}
-                  {s.books[b.id].trades.length ? <ul class="entries">{s.books[b.id].trades.map(t =>
-                    <li><strong>{Number(t.signed_quantity) > 0 ? 'Buy' : 'Sell'} {quantity(t.signed_quantity)} {t.ticker}</strong>
-                      <small>Filled <time datetime={t.filled_at_utc}>{timestamp(t.filled_at_utc)}</time></small>
-                      <small>Signal <time datetime={t.signal_recorded_at_utc}>{timestamp(t.signal_recorded_at_utc)}</time></small>
-                      <small>Position after fill · {direction(t.after)} {quantity(t.after)}</small></li>)}</ul>
-                    : <p>{s.books[b.id].entry_status === 'opening_cash' ? 'Opening cash. No paper fills.' : 'No paper fills this session.'}</p>}
-                </div>)}
-              </div>
-              <div><h3>Next-session targets</h3>
-                {s.signal.status === 'recorded' && s.signal.recorded_at_utc ? <>
-                  <p class="subtext">Signal <time datetime={s.signal.recorded_at_utc}>{timestamp(s.signal.recorded_at_utc)}</time><br/>Target settlement <time datetime={s.signal.settlement_at_utc}>{timestamp(s.signal.settlement_at_utc)}</time></p>
-                  {(sharedNext ? books.slice(0,1) : books).map(b => { const p = s.signal.books[b.id]?.positions ?? {}; return <div class="book-entry" data-compare-only={b.id === 'without_wti' || undefined}>{!sharedNext && <h4 data-compare-only>{b.name}</h4>}
-                    {Object.keys(p).length ? <ul>{Object.entries(p).map(([ticker,q]) => <li>{direction(q)} {quantity(q)} <b>{ticker}</b></li>)}</ul> : <p>Flat · 0 contracts</p>}</div>; })}
-                </> : <p class="subtext">Deadline missed for {day(s.signal.for_session)}. Existing holdings carry forward.</p>}
-              </div>
-            </div>
-          </div>
-        </details>; })}
-      </div>
-    </section>
-
+    <div data-live-books set:html={renderToString(h(ReverseCarryBooks,{feed,dataPath}))} />
     <section id="method" class="block method" aria-labelledby="method-heading">
       <div><h2 id="method-heading">How we choose longs and shorts</h2><p class="context">The same fixed rule ranks each portfolio’s markets independently after every settlement.</p></div>
       <div class="rules">
@@ -241,11 +47,16 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
         <div><h3>Calculate portfolio returns</h3><p>Each day’s return is its P&amp;L divided by equity at the previous settlement. Daily averages use the arithmetic mean of the measured sessions, starting with the first settlement after a position opens and including measured days with zero P&amp;L. Cumulative return is total P&amp;L divided by the $1 million opening balance.</p></div>
       </div>
     </section>
-    <footer class="source-bar"><strong>Sources</strong><span>Model signals and account values come from the <a href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
+    <footer class="source-bar"><strong>Sources</strong><span>Model signals and account values come from the <a data-record-source href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
   </article>
 </BaseLayout>
-<style>
-  .record { max-width:78rem; }
+<script>
+  import { connectReverseCarry } from '../../../../lib/reverse-carry-live';
+  for (const article of document.querySelectorAll<HTMLElement>('article[data-event-sha256]')) connectReverseCarry(article);
+</script>
+<style is:global>
+.record {
+  & { max-width:78rem; }
   .record-head { padding-top:clamp(1.5rem,3vw,2.5rem); }
   .headline { display:grid; gap:1.5rem 3rem; margin-top:clamp(2rem,5vw,4rem); align-items:end; }
   .headline h1 { margin:.55rem 0 .75rem; font:400 clamp(3.6rem,8.7vw,7.4rem)/1 var(--display); letter-spacing:-.015em; text-transform:uppercase; }
@@ -259,14 +70,14 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
   .jumps { display:flex; flex-wrap:wrap; gap:.35rem 1.5rem; margin-top:2rem; padding:.7rem 0; border-block:1px solid var(--ink); }
   .jumps a { display:inline-flex; align-items:center; gap:.35rem; font-weight:560; font-size:var(--text-sm); text-decoration:none; }
   .jumps a:hover { color:var(--accent-text); }
-  .jumps :global(svg) { width:.75rem; }
+  .jumps svg { width:.75rem; }
   .block { margin-top:clamp(2.25rem,5vw,4rem); scroll-margin-top:calc(var(--header-height) + 1rem); }
   .block h2 { font-size:clamp(1.75rem,3vw,2.5rem); }
   .context { margin-top:.55rem; font-size:.98rem; }
   .book-grid,.plots,.session-columns { display:grid; gap:1rem; }
   .book-grid { margin-top:1.4rem; }
-  .record:not(:has(#compare-without-wti:checked)) [data-compare-only],
-  .record:has(#compare-without-wti:checked) [data-primary-only] { display:none; }
+  &:not(:has(#compare-without-wti:checked)) [data-compare-only],
+  &:has(#compare-without-wti:checked) [data-primary-only] { display:none; }
   .compare-control { cursor:pointer; display:inline-flex; align-items:center; gap:.55rem; min-height:2.75rem; font-size:.94rem; font-weight:550; }
   .compare-control input { width:1.15rem; height:1.15rem; margin:0; accent-color:var(--accent-text); }
   .compare-control:has(input:focus-visible) { outline:2px solid var(--accent-text); outline-offset:3px; }
@@ -321,7 +132,7 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
   .rules p { margin-top:.4rem; font-size:.92rem; color:var(--ink-2); }
   .source-bar { display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .8rem; border-top:1px solid var(--line); padding-top:1rem; margin-top:2rem; }
   @media(min-width:44rem) {
-    .plots,.session-columns,.record:has(#compare-without-wti:checked) .book-grid:has(.book--second) { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .plots,.session-columns,&:has(#compare-without-wti:checked) .book-grid:has(.book--second) { grid-template-columns:repeat(2,minmax(0,1fr)); }
     .headline { grid-template-columns:minmax(0,1.6fr) minmax(15rem,.7fr); }
   }
   @media(min-width:65rem) {
@@ -330,4 +141,22 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
   @container(min-width:48rem) {
     .metrics { grid-template-columns:repeat(4,minmax(0,1fr)); }
   }
+
+  .plot {
+    & { min-width:0; padding:1rem clamp(1rem,2vw,1.6rem); border:1px solid var(--line); background:var(--surface); }
+      figcaption { display:flex; flex-wrap:wrap; gap:.3rem .75rem; align-items:baseline; justify-content:space-between; }
+      h3 { font-size:1.1rem; } figcaption span, .xaxis, .scale { font-size:.72rem; color:var(--muted); }
+      .pending { margin:1.2rem 0; max-width:42ch; color:var(--muted); font-size:var(--text-sm); }
+      .chart { display:grid; grid-template-columns:auto minmax(0,1fr); gap:.5rem; margin-top:1.2rem; }
+      .scale { display:flex; flex-direction:column; justify-content:space-between; padding:.17rem 0; font-family:var(--mono); }
+      .scale.flat { justify-content:center; }
+      svg { width:100%; height:6.1rem; overflow:visible; }
+      .grid { stroke:var(--line); stroke-width:1; vector-effect:non-scaling-stroke; }
+      .with_wti { stroke:var(--accent-text); fill:var(--accent-text); stroke-width:3.5; }
+      .without_wti { stroke:var(--ink); fill:var(--ink); stroke-width:1.5; }
+      .without_wti polyline { stroke-dasharray:6 4; }
+      .xaxis { display:flex; justify-content:space-between; margin-top:.2rem; font-family:var(--mono); }
+      .xaxis.single { justify-content:center; }
+  }
+}
 </style>
