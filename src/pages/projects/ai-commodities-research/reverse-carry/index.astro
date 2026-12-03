@@ -5,6 +5,8 @@ import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import Icon from '../../../../components/Icon.astro';
 import { h } from 'preact';
 import renderToString from 'preact-render-to-string';
+import { GasSpread, MethodComparison } from '../../../../components/GasSpread';
+import { gasStaticPath, validateGasFeed, type GasRecord } from '../../../../lib/gas-spread';
 import { ReverseCarryBooks } from '../../../../components/ReverseCarryBooks';
 import { day, timestamp, type TrackRecord } from '../../../../lib/reverse-carry';
 import { staticPath as dataPath, validateRecord } from '../../../../lib/reverse-carry-feed';
@@ -12,23 +14,26 @@ import { staticPath as dataPath, validateRecord } from '../../../../lib/reverse-
 const feed: TrackRecord = JSON.parse(await readFile(resolve('public',dataPath.slice(1)), 'utf8'));
 validateRecord(feed);
 const latest = feed.sessions.at(-1)!;
-const description = 'Follow two forward-tested energy futures portfolios with and without WTI. Compare timestamped signals, paper fills, daily P&L and drawdowns.';
-const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'], ['journal','Daily ledger'], ['method','Trading rule']];
+const snapshotPath=resolve('public',gasStaticPath.slice(1));
+const gas: GasRecord=JSON.parse(await readFile(snapshotPath,'utf8'));
+validateGasFeed(gas);
+const description = 'Compare reverse carry and a seasonal Henry Hub gas spread using timestamped paper signals, fills, returns and drawdowns.';
+const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],['portfolios','Reverse carry'],['journal','Reverse-carry ledger']];
 ---
-<BaseLayout title="Reverse carry | Paper trading record" description={description} ogType="article">
+<BaseLayout title="Daily energy paper trading" description={description} ogType="article">
   <article class="record container" data-as-of={feed.as_of_session} data-event-sha256={latest.event_sha256}>
     <header class="record-head">
       <a class="arrow-link arrow-link--back" href="/projects/ai-commodities-research/#reverse-carry"><Icon name="arrow-left" /> AI commodities research</a>
       <div class="headline">
         <div>
           <p class="label label--marked">Forward paper test</p>
-          <h1>Reverse carry</h1>
-          <p class="intro">Long the lowest carry. Short the highest. Two energy futures portfolios test what changes when WTI joins natural gas and gasoline.</p>
+          <h1>Daily energy paper trading</h1>
+          <p class="intro">Compare a reverse-carry benchmark across energy markets with a seasonal spread between two natural-gas delivery months. Both use fresh settlement data.</p>
         </div>
         <dl class="dateline">
-          <div><dt>Inception</dt><dd><time datetime={feed.inception_session}>{day(feed.inception_session)}</time></dd></div>
-          <div><dt>Latest settlement</dt><dd><time data-session-date datetime={feed.as_of_session}>{day(feed.as_of_session)}</time></dd></div>
-          <div><dt>Recorded through</dt><dd><time data-record-time datetime={feed.updated_at_utc}>{timestamp(feed.updated_at_utc)}</time></dd></div>
+          <div><dt>Benchmark inception</dt><dd><time datetime={feed.inception_session}>{day(feed.inception_session)}</time></dd></div>
+          <div><dt>Benchmark settlement</dt><dd><time data-session-date datetime={feed.as_of_session}>{day(feed.as_of_session)}</time></dd></div>
+          <div><dt>Benchmark recorded</dt><dd><time data-record-time datetime={feed.updated_at_utc}>{timestamp(feed.updated_at_utc)}</time></dd></div>
         </dl>
       </div>
       <nav class="jumps" aria-label="Track record sections">
@@ -36,9 +41,14 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
       </nav>
     </header>
 
+    <div data-method-comparison set:html={renderToString(h(MethodComparison,{reverse:feed,gas}))} />
+    <div data-gas-panel data-rule-hash={gas.rule_sha256} data-frozen-at={gas.frozen_at_utc}>
+      <p class="paper-status" data-gas-fallback-warning hidden>Live ledger unavailable. Showing the last verified record.</p>
+      <Fragment set:html={renderToString(h(GasSpread,{feed:gas}))} />
+    </div>
     <div data-live-books set:html={renderToString(h(ReverseCarryBooks,{feed,dataPath}))} />
     <section id="method" class="block method" aria-labelledby="method-heading">
-      <div><h2 id="method-heading">How we choose longs and shorts</h2><p class="context">The same fixed rule ranks each portfolio’s markets independently after every settlement.</p></div>
+      <div><h2 id="method-heading">How reverse carry chooses longs and shorts</h2><p class="context">The same fixed rule ranks each portfolio’s markets independently after every settlement.</p></div>
       <div class="rules">
         <div><h3>Measure the curve</h3><p>Use the first two consecutive monthly futures more than seven calendar days from their last trading dates. The annualised carry score is <b>(nearby settlement ÷ deferred settlement − 1) × 365 ÷ days between their last trading dates.</b> This compares the shape of each market’s curve.</p></div>
         <div><h3>Buy the lowest, sell the highest</h3><p>The three-market book ranks WTI, natural gas and gasoline. The two-market book ranks gas and gasoline. The lowest score goes long, the highest goes short and an intermediate score stays flat. Ties share that side equally. An all-way tie or an unavailable ratio leaves the book flat.</p></div>
@@ -47,12 +57,15 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
         <div><h3>Calculate portfolio returns</h3><p>Each day’s return is its P&amp;L divided by equity at the previous settlement. Daily averages use the arithmetic mean of the measured sessions, starting with the first settlement after a position opens and including measured days with zero P&amp;L. Cumulative return is total P&amp;L divided by the $1 million opening balance.</p></div>
       </div>
     </section>
-    <footer class="source-bar"><strong>Sources</strong><span>Model signals and account values come from the <a data-record-source href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
+    <footer class="source-bar"><strong>Sources</strong><span>Reverse-carry signals and account values come from the <a data-record-source href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
   </article>
 </BaseLayout>
 <script>
   import { connectReverseCarry } from '../../../../lib/reverse-carry-live';
-  for (const article of document.querySelectorAll<HTMLElement>('article[data-event-sha256]')) connectReverseCarry(article);
+  import { connectGasSpread } from '../../../../lib/gas-spread-live';
+  for (const article of document.querySelectorAll<HTMLElement>('article[data-event-sha256]')) {
+    connectReverseCarry(article,connectGasSpread(article));
+  }
 </script>
 <style is:global>
 .record {
@@ -73,6 +86,9 @@ const sections = [['portfolios','Portfolio'], ['latest-signal','Latest signal'],
   .jumps svg { width:.75rem; }
   .block { margin-top:clamp(2.25rem,5vw,4rem); scroll-margin-top:calc(var(--header-height) + 1rem); }
   .block h2 { font-size:clamp(1.75rem,3vw,2.5rem); }
+  .gas-rules { margin-top:.85rem; }
+  .gas-rules .rules { padding:.5rem 0 1.2rem; }
+  #gas-spread .sessions>h3 { margin-top:1.2rem; }
   .context { margin-top:.55rem; font-size:.98rem; }
   .book-grid,.plots,.session-columns { display:grid; gap:1rem; }
   .book-grid { margin-top:1.4rem; }

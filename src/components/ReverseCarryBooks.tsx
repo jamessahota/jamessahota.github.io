@@ -64,13 +64,13 @@ export function ReverseCarryBooks({feed, dataPath}: {feed: TrackRecord; dataPath
   return <>
     <section id="portfolios" class="block" aria-labelledby="portfolio-heading">
       <div class="section-line">
-        <h2 id="portfolio-heading">Portfolio performance</h2>
+        <h2 id="portfolio-heading">Reverse-carry benchmark</h2>
         <label class="compare-control" htmlFor="compare-without-wti">
           <input type="checkbox" id="compare-without-wti" aria-controls="portfolio-results latest-signal journal" />
           Compare without WTI
         </label>
       </div>
-      <p class="context">Each book starts with $1 million in simulated equity. Trading costs and collateral interest are zero. All amounts are in US dollars.</p>
+      <p class="context">The full reverse-carry record starts on {day(feed.inception_session)} with $1 million in simulated equity per book. Trading costs and collateral interest are zero.</p>
       {holdingsNote && <p class="comparison-note" data-compare-only>{holdingsNote}</p>}
       <div id="portfolio-results">
       <div class="book-grid">

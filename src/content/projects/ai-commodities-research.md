@@ -82,10 +82,10 @@ The trading tools let me compare ways to express a market view and test what hap
 </aside>
 
 <aside id="reverse-carry" class="sample-output" aria-labelledby="reverse-carry-title">
-  <h3 id="reverse-carry-title">Reverse-carry paper portfolios</h3>
-  <p class="sample-output__description">Follow two futures portfolios with and without WTI. The forward record pairs each timestamped long or short decision with its subsequent paper fills, daily P&amp;L and drawdown.</p>
+  <h3 id="reverse-carry-title">Daily energy paper trading</h3>
+  <p class="sample-output__description">Compare a reverse-carry energy benchmark with a seasonal Henry Hub gas spread. Each method records signals before the next settlement and tracks paper fills, daily P&amp;L and drawdown.</p>
   <div class="sample-output__actions">
-    <a class="btn btn--secondary" href="/projects/ai-commodities-research/reverse-carry/"><span>View reverse-carry track record</span></a>
+    <a class="btn btn--secondary" href="/projects/ai-commodities-research/reverse-carry/"><span>View daily track records</span></a>
   </div>
 </aside>
 

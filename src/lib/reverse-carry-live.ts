@@ -4,7 +4,7 @@ import { ReverseCarryBooks } from '../components/ReverseCarryBooks';
 import { day, timestamp, type TrackRecord } from './reverse-carry';
 import { staticPath, cloudUrl, readFeed, validateRecord, verifiedAppend } from './reverse-carry-feed';
 
-export function connectReverseCarry(article: HTMLElement) {
+export function connectReverseCarry(article: HTMLElement, onRecord?: (record: TrackRecord) => void) {
   let accepted: TrackRecord | null = null;
   let checking = false;
 
@@ -45,11 +45,13 @@ export function connectReverseCarry(article: HTMLElement) {
         if (initial?.event_sha256!==article.dataset.eventSha256) return;
         display(baseline,staticPath);
         accepted=baseline;
+        onRecord?.(baseline);
       }
       const cloud=await readFeed(cloudUrl);
       if (verifiedAppend(accepted,cloud)) {
         display(cloud,cloudUrl);
         accepted=cloud;
+        onRecord?.(cloud);
       }
     } catch { /* Keep the last reconciled page on a transient or conflicting read. */ }
     finally { checking=false; }
