@@ -1,5 +1,5 @@
 <script>
-  import {currentRelease, releaseLabel} from '../lib/cushing-status';
+  import {currentRelease, fetchPublishedDates, releaseLabel} from '../lib/cushing-status';
   import {forwardLabel, replayDay, weeklyDates} from '../lib/cushing-timeline';
   for (const timeline of document.querySelectorAll<HTMLElement>('[data-cushing-timeline="cloud"]')) {
     const list = timeline.querySelector<HTMLElement>('[data-release-list]')!;
@@ -24,9 +24,17 @@
         if (day && lookup(day)) { followLatest = false; select(day,scroll); }
       }
     }
-    function refresh() {
+    let lastArchiveCheck = 0;
+    async function refresh() {
       const now = new Date();
-      for (const day of weeklyDates(now,entries().filter(row=>row.hasAttribute('data-eia-change')).map(row=>row.dataset.releaseDate!))) {
+      const days = new Set(weeklyDates(now, entries().filter(row=>row.hasAttribute('data-eia-change')).map(row=>row.dataset.releaseDate!)));
+      if (now.getTime() - lastArchiveCheck >= 60_000) {
+        lastArchiveCheck = now.getTime();
+        try {
+          for (const day of await fetchPublishedDates()) days.add(day);
+        } catch { /* The dated checks still run if the archive index is temporarily unavailable. */ }
+      }
+      for (const day of days) {
         if (!lookup(day)) {
           const clone = template.content.firstElementChild!.cloneNode(true) as HTMLDetailsElement;
           clone.id='release-'+day;
@@ -66,6 +74,6 @@
     document.addEventListener('visibilitychange',()=>{ if(!document.hidden) refresh(); });
     window.setInterval(()=>{ if (!document.hidden && timeline.isConnected) refresh(); },60_000);
     // Wait for the status component before delivering its first refresh event.
-    customElements.whenDefined('cushing-forward').then(()=>{ refresh(); followHash(Boolean(location.hash)); });
+    customElements.whenDefined('cushing-forward').then(async()=>{ await refresh(); followHash(Boolean(location.hash)); });
   }
 </script>

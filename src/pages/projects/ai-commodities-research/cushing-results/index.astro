@@ -46,7 +46,7 @@ const latest = latestReleased(releases, now);
           <dt>Seeded random</dt>
           <dd>A fair-coin algorithm picks one side using a fixed starting value and the release date. The same date always gives the same pick.</dd>
         </dl>
-        <p>All three use the same contracts, position size and prices. The random comparison helps test whether the inventory signal picks direction better than chance. The forward review is set for 60 completed primary trades.</p>
+        <p>All three use the same contracts, position size and prices. The random comparison helps test whether the inventory signal picks direction better than chance. The original and reversed rules are both scored at zero cost. The forward review covers their first 60 completed primary trades.</p>
         <p>The primary window models entry 5–7 minutes after the release and exit 60–62 minutes after it.</p>
       </aside>
     </div>

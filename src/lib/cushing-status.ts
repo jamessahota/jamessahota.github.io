@@ -82,3 +82,17 @@ export async function fetchStatus(day: string, fetcher: typeof fetch = fetch): P
   const raw = await readPublicRecord('status', day, fetcher);
   return raw === null ? null : validateStatus(raw, day);
 }
+
+export async function fetchPublishedDates(fetcher: typeof fetch = fetch): Promise<string[]> {
+  const response = await fetcher(relay + '/v1/releases', {credentials:'omit', mode:'cors',
+    redirect:'error', cache:'no-store', signal:AbortSignal.timeout(8000)});
+  if (!response.ok || !response.headers.get('content-type')?.includes('application/json'))
+    throw Error('Release archive unavailable');
+  const data = await response.json() as {release_dates?:unknown};
+  if (!Array.isArray(data.release_dates) ||
+    !data.release_dates.every(day=>typeof day==='string' && /^\d{4}-\d{2}-\d{2}$/.test(day) &&
+      Number.isFinite(releaseTime(day)) && new Date(day+'T12:00:00Z').toISOString().slice(0,10)===day &&
+      new Date(day+'T12:00:00Z').getUTCDay()===3))
+    throw Error('Invalid release archive');
+  return data.release_dates;
+}

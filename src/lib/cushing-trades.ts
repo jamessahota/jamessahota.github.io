@@ -99,6 +99,7 @@ export async function fetchSettledTrade(status: Report, fetcher: typeof fetch = 
 
 export const replayReasons = {
   unchanged_stocks: 'Cushing inventories were unchanged, so the rule generated no position.',
+  ineligible_release:'The release fell outside a verified regular NYMEX WTI session.',
   near_expiry_ineligible: 'The nearby WTI contract had fewer than four exchange sessions remaining.',
   no_matched_entry: 'The two WTI legs had no common minute with trading volume in the entry window.',
   no_matched_exit: 'The two WTI legs had no common minute with trading volume in the exit window.',
