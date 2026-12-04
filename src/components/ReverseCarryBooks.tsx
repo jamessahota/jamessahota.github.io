@@ -1,8 +1,9 @@
 /** @jsxImportSource preact */
 import { books, markets, day, timestamp, usd, percent, quantity, direction, firstResultIndices, paperStatus, portfolioReturns, measuredDailyAverages, samePositions, dailyAttribution, sameAttribution, attributionMarkets, type Book, type Session, type TrackRecord } from '../lib/reverse-carry';
+import { fillLabel } from '../lib/reverse-fill-prices';
 import { ReverseCarryChart } from './ReverseCarryChart';
 
-export function ReverseCarryBooks({feed, dataPath}: {feed: TrackRecord; dataPath: string}) {
+export function ReverseCarryBooks({feed, dataPath, prices}: {feed: TrackRecord; dataPath: string; prices?: Map<string, Record<string,string>>}) {
   const latest = feed.sessions.at(-1);
   if (feed.schema !== 'reverse-carry-public-v1' || !latest || latest.session !== feed.as_of_session) {
     throw new Error('Missing or inconsistent reverse-carry paper record.');
@@ -184,6 +185,7 @@ export function ReverseCarryBooks({feed, dataPath}: {feed: TrackRecord; dataPath
                 {(sharedFills ? books.slice(0,1) : books).map(b => <div class="book-entry" data-compare-only={b.id === 'without_wti' || undefined}>{!sharedFills && <h4 data-compare-only>{b.name}</h4>}
                   {s.books[b.id].trades.length ? <ul class="entries">{s.books[b.id].trades.map(t =>
                     <li><strong>{Number(t.signed_quantity) > 0 ? 'Buy' : 'Sell'} {quantity(t.signed_quantity)} {t.ticker}</strong>
+                      <small data-fill-session={s.session} data-fill-ticker={t.ticker}>{fillLabel(t.ticker,prices?.get(s.session)?.[t.ticker])}</small>
                       <small>Filled <time dateTime={t.filled_at_utc}>{timestamp(t.filled_at_utc)}</time></small>
                       <small>Signal <time dateTime={t.signal_recorded_at_utc}>{timestamp(t.signal_recorded_at_utc)}</time></small>
                       <small>Position after fill · {direction(t.after)} {quantity(t.after)}</small></li>)}</ul>

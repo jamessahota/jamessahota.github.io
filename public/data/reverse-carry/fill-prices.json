@@ -1,0 +1,42 @@
+{
+  "schema": "reverse-carry-fill-prices-v1",
+  "sessions": [
+    {
+      "session": "2026-11-27",
+      "event_sha256": "550b1b61ce3eeb545e6eb07a53766928c6e421a68e6194caf0d82ede28324dad",
+      "prices": {}
+    },
+    {
+      "session": "2026-11-30",
+      "event_sha256": "b861bbbf3d42ca3e78dde6d0935c4a2e003d0dbc25af88c091857a71c6aa16a3",
+      "prices": {
+        "NGF27": "3.383",
+        "RBF27": "2.4172"
+      }
+    },
+    {
+      "session": "2026-12-01",
+      "event_sha256": "01e32af9038c8c3e19952ce433906ed242689cf1e866273192147759b5842b97",
+      "prices": {
+        "NGF27": "3.485",
+        "RBF27": "2.5338"
+      }
+    },
+    {
+      "session": "2026-12-02",
+      "event_sha256": "0999c880bc3c88d15a2ed6a8fd3cb5c6d254aa364f15f2d6c95071a0badc8d10",
+      "prices": {
+        "NGF27": "3.552",
+        "RBF27": "2.5749"
+      }
+    },
+    {
+      "session": "2026-12-03",
+      "event_sha256": "d1aa09dfb16d569ba56c92967798c1492848f9df6afaeebd48b4a96b6d624695",
+      "prices": {
+        "NGF27": "3.659",
+        "RBF27": "2.5128"
+      }
+    }
+  ]
+}

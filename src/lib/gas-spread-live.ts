@@ -1,3 +1,4 @@
+import { gasMetrics, reverseMetrics, renderMetrics } from './research-overview';
 import { h } from 'preact';
 import renderToString from 'preact-render-to-string';
 import { GasSpread, MethodComparison } from '../components/GasSpread';
@@ -11,6 +12,11 @@ export function connectGasSpread(article: HTMLElement) {
   let busy=false, failed=false;
   const showComparison=()=>{ comparison.innerHTML=renderToString(h(MethodComparison,{gas,reverse})); };
   function showGas() {
+    if (gas) {
+      const metrics = gasMetrics(gas);
+      if (failed) metrics.asOf += ' · Live update unavailable';
+      renderMetrics('gas', metrics);
+    }
     const expanded=Array.from(gasPanel.querySelectorAll<HTMLDetailsElement>('details[open]'),d=>d.id);
     const current=document.activeElement instanceof HTMLElement && gasPanel.contains(document.activeElement)
       ? document.activeElement.closest('details')?.id : undefined;
@@ -55,5 +61,5 @@ export function connectGasSpread(article: HTMLElement) {
   window.addEventListener('pageshow',refresh);
   document.addEventListener('visibilitychange',refresh);
   window.setInterval(refresh,60_000);
-  return (record:TrackRecord)=>{if(reverse?.sessions.at(-1)?.event_sha256!==record.sessions.at(-1)?.event_sha256) {reverse=record;showComparison();}};
+  return (record:TrackRecord)=>{renderMetrics('reverse',reverseMetrics(record));if(reverse?.sessions.at(-1)?.event_sha256!==record.sessions.at(-1)?.event_sha256) {reverse=record;showComparison();}};
 }

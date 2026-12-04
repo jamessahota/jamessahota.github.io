@@ -2,6 +2,11 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
+import fillSnapshot from '../../../../../public/data/reverse-carry/fill-prices.json';
+import { reconcileFillPrices, type FillPrices } from '../../../../lib/reverse-fill-prices';
+import ResearchOverview from '../../../../components/ResearchOverview.astro';
+import gasolineLaunch from '../../../../../public/data/gasoline-inventory/forward-launch.json';
+import { validateForward, gasolineRuleSha, type ForwardRecord } from '../../../../lib/gasoline-forward';
 import GasolineInventoryStudy from '../../../../components/GasolineInventoryStudy.astro';
 import Icon from '../../../../components/Icon.astro';
 import { h } from 'preact';
@@ -14,22 +19,25 @@ import { staticPath as dataPath, validateRecord } from '../../../../lib/reverse-
 
 const feed: TrackRecord = JSON.parse(await readFile(resolve('public',dataPath.slice(1)), 'utf8'));
 validateRecord(feed);
+const prices = reconcileFillPrices(feed, fillSnapshot as FillPrices);
 const latest = feed.sessions.at(-1)!;
 const snapshotPath=resolve('public',gasStaticPath.slice(1));
 const gas: GasRecord=JSON.parse(await readFile(snapshotPath,'utf8'));
 validateGasFeed(gas);
-const description = 'Track reverse carry, the seasonal Henry Hub spread and the weekly gasoline inventory trade with timestamped paper signals, fills, P&L and drawdowns.';
-const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],['portfolios','Reverse carry'],['journal','Reverse-carry ledger'],['gasoline-inventory','Gasoline vs. WTI']];
+const gasoline = gasolineLaunch as ForwardRecord;
+validateForward(gasoline, gasolineRuleSha);
+const description = 'Follow four energy futures paper studies, led by gasoline inventory surprises. See timestamped signals, fills, P&L, drawdown and the next research decision.';
+const sections = [['research-overview','Research overview'],['gasoline-inventory','Gasoline vs. WTI'],['comparison','Compare daily methods'],['gas-spread','Henry Hub'],['portfolios','Reverse carry'],['journal','Reverse-carry ledger']];
 ---
-<BaseLayout title="Daily energy paper trading" description={description} ogType="article">
+<BaseLayout title="Energy trading research" description={description} ogType="article">
   <article class="record container" data-as-of={feed.as_of_session} data-event-sha256={latest.event_sha256}>
     <header class="record-head">
       <a class="arrow-link arrow-link--back" href="/projects/ai-commodities-research/#reverse-carry"><Icon name="arrow-left" /> AI commodities research</a>
       <div class="headline">
         <div>
-          <p class="label label--marked">Forward paper test</p>
-          <h1>Daily energy paper trading</h1>
-          <p class="intro">Compare a reverse-carry benchmark across energy markets with a seasonal spread between two natural-gas delivery months. Both use fresh settlement data.</p>
+          <p class="label label--marked">Forward paper trading</p>
+          <h1>Energy trading research</h1>
+          <p class="intro">Our lead test follows weekly gasoline inventory surprises. Alongside it, we track Cushing crude stocks, a daily reverse-carry benchmark and a winter natural-gas spread.</p>
         </div>
         <dl class="dateline">
           <div><dt>Benchmark inception</dt><dd><time datetime={feed.inception_session}>{day(feed.inception_session)}</time></dd></div>
@@ -42,12 +50,14 @@ const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],[
       </nav>
     </header>
 
+    <ResearchOverview reverse={feed} gas={gas} gasoline={gasoline} />
+    <GasolineInventoryStudy />
     <div data-method-comparison set:html={renderToString(h(MethodComparison,{reverse:feed,gas}))} />
     <div data-gas-panel data-rule-hash={gas.rule_sha256} data-frozen-at={gas.frozen_at_utc}>
       <p class="paper-status" data-gas-fallback-warning hidden>Live ledger unavailable. Showing the last verified record.</p>
       <Fragment set:html={renderToString(h(GasSpread,{feed:gas}))} />
     </div>
-    <div data-live-books set:html={renderToString(h(ReverseCarryBooks,{feed,dataPath}))} />
+    <div data-live-books set:html={renderToString(h(ReverseCarryBooks,{feed,dataPath,prices}))} />
     <section id="method" class="block method" aria-labelledby="method-heading">
       <div><h2 id="method-heading">How reverse carry chooses longs and shorts</h2><p class="context">The same fixed rule ranks each portfolio’s markets independently after every settlement.</p></div>
       <div class="rules">
@@ -58,15 +68,18 @@ const sections = [['comparison','Compare methods'],['gas-spread','Gas spread'],[
         <div><h3>Calculate portfolio returns</h3><p>Each day’s return is its P&amp;L divided by equity at the previous settlement. Daily averages use the arithmetic mean of the measured sessions, starting with the first settlement after a position opens and including measured days with zero P&amp;L. Cumulative return is total P&amp;L divided by the $1 million opening balance.</p></div>
       </div>
     </section>
-    <GasolineInventoryStudy />
     <footer class="source-bar"><strong>Sources</strong><span>Reverse-carry signals and account values come from the <a data-record-source href={dataPath}>timestamped paper ledger</a>. Contract marks use <a href="https://massive.com/docs/rest/futures/aggregates">Massive’s NYMEX session settlements</a>. Exchange reference <a href="https://www.cmegroup.com/market-data/daily-bulletin.html">CME Daily Bulletin</a>.</span></footer>
   </article>
 </BaseLayout>
 <script>
+  import fillSnapshot from '../../../../../public/data/reverse-carry/fill-prices.json';
+  import { connectFillPrices, type FillPrices } from '../../../../lib/reverse-fill-prices';
   import { connectReverseCarry } from '../../../../lib/reverse-carry-live';
   import { connectGasSpread } from '../../../../lib/gas-spread-live';
   for (const article of document.querySelectorAll<HTMLElement>('article[data-event-sha256]')) {
-    connectReverseCarry(article,connectGasSpread(article));
+    const gas = connectGasSpread(article);
+    const prices = connectFillPrices(article, fillSnapshot as FillPrices);
+    connectReverseCarry(article, record => { gas(record); prices(record); });
   }
 </script>
 <style is:global>

@@ -1,4 +1,5 @@
 ---
+import comparisons from '../../public/data/gasoline-inventory/research-comparisons.json';
 import study from '../../public/data/gasoline-inventory/study.json';
 import launch from '../../public/data/gasoline-inventory/forward-launch.json';
 import GasolineForward from './GasolineForward';
@@ -22,7 +23,16 @@ const ledger = '/data/gasoline-inventory/study.json';
   <h2 id="inventory-heading">Gasoline inventories vs. WTI</h2>
   <p class="setup">When US gasoline inventories rise less or fall more than analysts expected, buy gasoline and sell WTI. A larger build or smaller draw calls for selling gasoline and buying WTI.</p>
   <GasolineForward initial={initial} client:load />
+  <details class="history"><summary><strong>Historical study and trades</strong></summary>
   <h3 class="history-heading">Historical study</h3>
+  <p class="context">The same 70 releases supplied all three timing comparisons. The last eight are included in the full sample.</p>
+  <div class="table-scroll"><table><caption>Historical P&amp;L for one gasoline–WTI spread at zero cost</caption>
+    <thead><tr><th scope="col">Timing</th><th scope="col">All 70</th><th scope="col">Last 8</th></tr></thead>
+    <tbody>{comparisons.timing.map(r=><tr><th scope="row">{r.label}</th><td>{usd(r.all)}</td><td>{usd(r.last)}</td></tr>)}</tbody>
+  </table></div>
+  <p class="setup">Switching to long both contracts on selected releases earned {usd(comparisons.overlay)} on the same 70. We retired that variation. In a separate July–September 2025 test, the full-session momentum filter earned {usd(comparisons.full_session.filter.pnl_usd)} versus {usd(comparisons.full_session.always_long.pnl_usd)} for buying both every session. Its next 63-session comparison, starting December 7, 2026, is an offline study.</p>
+  <p class="subtext"><a href="/data/gasoline-inventory/research-comparisons.json">Comparison results and source fingerprints</a></p>
+  <h4>Original entry trade ledger</h4>
   <p class="context">2 April 2025 to 2 December 2026 · Original entry · One-hour hold</p>
   <dl class="study-metrics">
     <div><dt>Total paper P&amp;L</dt><dd>{usd(totals.paper_sum_usd)}</dd></div>
@@ -62,6 +72,7 @@ const ledger = '/data/gasoline-inventory/study.json';
     </div>
   </details>
   <p class="subtext"><a href={ledger}>Download the release ledger and source timestamps (JSON)</a></p>
+  </details>
 </section>
 <style>
 .inventory-study { border-top:1px solid var(--ink); padding-top:1.5rem; }

@@ -1,0 +1,64 @@
+---
+import type { TrackRecord } from '../lib/reverse-carry';
+import type { GasRecord } from '../lib/gas-spread';
+import { gasolineForwardUrl, type ForwardRecord } from '../lib/gasoline-forward';
+import { gasMetrics, gasolineMetrics, reverseMetrics } from '../lib/research-overview';
+interface Props { reverse: TrackRecord; gas: GasRecord; gasoline: ForwardRecord }
+const { reverse, gas, gasoline } = Astro.props;
+const methods = [
+  {key:'gasoline', role:'Lead experiment', name:'Gasoline inventories vs. WTI', question:'Does a gasoline inventory surprise still move gasoline relative to crude 15 minutes after the news?',
+    review:'After 20 eligible releases, review missing fills, P&L by leg and how much came from the best release.', link:'#gasoline-forward', title:'Signals and fills', metrics:gasolineMetrics(gasoline)},
+  {key:'cushing', role:'Secondary experiment', name:'Cushing inventories', question:'Does a change in crude stocks at Cushing move nearby WTI relative to the next contract?',
+    review:'After 60 completed paired trades, compare the original and reversed rules with their benchmarks.', link:'/projects/ai-commodities-research/cushing-results/#cushing-release-log', title:'Both rules and fills',
+    metrics:{activity:'Checking release ledger', pnl:'Pending', worst:'Pending', asOf:'Original rule · first forward release December 9'}},
+  {key:'reverse', role:'Daily benchmark', name:'Reverse carry', question:'Do the markets with the lowest nearby curve slope outperform the highest when we rerank them each day?',
+    review:'At each settlement, check market contributions and whether excluding WTI changes the holdings.', link:'#journal', title:'Signals and fills', metrics:reverseMetrics(reverse)},
+  {key:'gas', role:'Seasonal experiment', name:'Henry Hub winter spread', question:'Does an unusually wide or narrow January premium revert after two settlements moving back toward its seasonal range?',
+    review:'When the January–February trading window closes, review eligible days, completed spreads and losses.', link:'#gas-spread', title:'Signals and fills', metrics:gasMetrics(gas)}
+];
+---
+<section id="research-overview" aria-labelledby="overview-title">
+  <h2 id="overview-title">What we’re testing</h2>
+  <p class="context">Cumulative forward paper P&amp;L at zero cost. Drawdown measures the largest fall from a prior peak. Event studies show dollars per one-spread strategy. Daily accounts show drawdown as a percentage of equity.</p>
+  <div class="research-grid">{methods.map(m => <article class="research-card" data-research-method={m.key} data-forward-ledger={m.key==='gasoline' ? gasolineForwardUrl : undefined}>
+    <p class="role">{m.role}</p><h3>{m.name}</h3><p class="question">{m.question}</p>
+    <dl><div><dt>Forward record</dt><dd data-metric="activity">{m.metrics.activity}</dd></div>
+      <div><dt>{m.key==='cushing'?'Original rule P&L':'Cumulative P&L'}</dt><dd data-metric="pnl">{m.metrics.pnl}</dd></div>
+      <div><dt>Worst drawdown</dt><dd data-metric="worst">{m.metrics.worst}</dd></div></dl>
+    <p class="asof" data-metric="asOf">{m.metrics.asOf}</p><p class="review"><strong>Next review</strong> {m.review}</p><a href={m.link}>{m.title}</a>
+  </article>)}</div>
+</section>
+<script>
+  import { cushingReader, renderMetrics } from '../lib/research-overview';
+  const read = cushingReader();
+  let busy = false;
+  async function refresh() {
+    if (busy || document.hidden) return;
+    busy = true;
+    try { renderMetrics('cushing', await read()); }
+    catch {
+      const status = document.querySelector('[data-research-method="cushing"] [data-metric="asOf"]');
+      if (status) status.textContent = 'Live update unavailable · check the Cushing release ledger';
+    } finally { busy = false; }
+  }
+  void refresh();
+  window.setInterval(refresh, 60_000);
+  document.addEventListener('visibilitychange',refresh);
+</script>
+<style>
+  section { margin-top:2.25rem; scroll-margin-top:5rem }
+  h2 { font-size:clamp(1.75rem,3vw,2.5rem) }
+  .research-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin-top:1.2rem }
+  .research-card { border-top:2px solid var(--line); padding:1.1rem 0 .8rem; min-width:0 }
+  .research-card:first-child { border-color:var(--accent-text) }
+  .role { font-size:.875rem; color:var(--muted); margin-bottom:.35rem }
+  h3 { font-size:1.45rem }
+  .question,.review { margin:.5rem 0 1rem; max-width:60ch }
+  dl { border-block:1px solid var(--line); padding:.4rem 0 }
+  dl div { display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:0 .8rem; padding:.2rem 0 }
+  dt,.asof { font-size:.875rem; color:var(--muted) }
+  dd { font-family:var(--mono); font-size:.94rem }
+  .asof { margin-top:.4rem }
+  .review { font-size:.95rem; margin-bottom:.6rem }
+  @media(max-width:43rem) { .research-grid {grid-template-columns:1fr} }
+</style>

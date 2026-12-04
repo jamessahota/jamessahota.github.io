@@ -1,4 +1,5 @@
 /** @jsxImportSource preact */
+import { gasolineMetrics, renderMetrics } from '../lib/research-overview';
 import { useEffect, useState } from 'preact/hooks';
 import { day, timestamp, usd } from '../lib/reverse-carry';
 import { acceptForward, eligibleTarget, firstGasolineRelease, gasolineForwardUrl, releaseStatuses, type ForwardRecord, type ForwardRelease } from '../lib/gasoline-forward';
@@ -63,9 +64,13 @@ export default function GasolineForward({initial}: {initial: ForwardRecord | nul
         if (!response.ok) throw new Error('Forward record unavailable');
         const record: ForwardRecord = await response.json();
         acceptForward(latest, record);
-        if (active) { latest = record; setFeed(record); setState('live'); }
+        if (active) { latest = record; setFeed(record); setState('live'); renderMetrics('gasoline', gasolineMetrics(record)); }
       } catch {
-        if (active) setState('failed');
+        if (active) {
+          setState('failed');
+          const date = document.querySelector('[data-research-method="gasoline"] [data-metric="asOf"]');
+          if (date) date.textContent = 'Live update unavailable · showing last verified record';
+        }
       } finally { busy = false; }
     }
     void refresh();
