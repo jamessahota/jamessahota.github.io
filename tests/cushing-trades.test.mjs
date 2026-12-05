@@ -24,6 +24,12 @@ test('the frozen replay renders all four quotes, three opening positions, exact 
   for (const expected of ['$83.10','$82.94','$81.75','$81.56','+$30.00','−$30.00','+0.03%','−0.03%','Short 1','Long 1', '/v1/trades/2026-11-25']) {
     assert.ok(history.includes(expected),expected);
   }
+  for (const details of html.split('data-trade-details').slice(1)) {
+    const table = details.split('</table>')[1];
+    for (const strategy of ['original', 'reversed', 'seeded_random']) assert.ok(table.includes('data-cell="' + strategy + '_return"'));
+  }
+  assert.match(html, /down 0.590 million barrels \(2.30%\)/);
+  assert.match(html, /down 0.534 million barrels \(2.04%\)/);
   assert.match(html,/id="cushing-cloud-releases"/);
   assert.match(html,/data-trade-details hidden/);
 });

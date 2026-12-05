@@ -69,6 +69,11 @@ function usd(value: string, signed = false) {
   const sign = amount < 0n ? '−' : signed && amount > 0n ? '+' : '';
   return sign + '$' + (absolute / 100n).toLocaleString('en-US') + '.' + String(absolute % 100n).padStart(2, '0');
 }
+export const startingEquityUsd = 100_000;
+const returnFormat = new Intl.NumberFormat('en-US', {
+  style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay: 'exceptZero',
+});
+
 export function tradeCells(trade: Trade): Record<string, string> {
   const cells: Record<string, string> = {entry_at: displayTime(trade.entry_at), exit_at: displayTime(trade.exit_at)};
   trade.legs.forEach((item, i) => {
@@ -82,6 +87,7 @@ export function tradeCells(trade: Trade): Record<string, string> {
     cells[key + '_near'] = position(result.near_quantity);
     cells[key + '_far'] = position(result.far_quantity);
     cells[key + '_pnl'] = usd(result.gross_usd, true);
+    cells[key + '_return'] = returnFormat.format(Number(cents(result.gross_usd)) / (100 * startingEquityUsd)).replace('-', '−');
   }
   return cells;
 }

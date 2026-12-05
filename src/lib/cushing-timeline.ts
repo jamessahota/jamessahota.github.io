@@ -24,9 +24,14 @@ export function latestReleased(records: Inventory[], now: Date) {
   const days = [replayDay, ...records.map(r=>r.date)].filter(day=>releaseTime(day)<=now.getTime());
   return days.sort().at(-1) || replayDay;
 }
-export function movement(value: string) {
-  if (Number(value) === 0) return 'unchanged';
-  return (value.startsWith('-') ? 'down ' : 'up ') + value.replace(/^[+-]/, '') + ' million barrels';
+export function movement(value: string, priorInventory?: string) {
+  const change = Number(value);
+  const previous = Number(priorInventory);
+  const magnitude = Number.isFinite(previous) && previous > 0
+    ? (Math.abs(change) / previous).toLocaleString('en-US', {style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2})
+    : null;
+  const description = change === 0 ? 'unchanged' : (change < 0 ? 'down ' : 'up ') + value.replace(/^[+-]/, '') + ' million barrels';
+  return magnitude ? description + ' (' + magnitude + ')' : description;
 }
 
 export function forwardLabel(day: string, now: Date, failed = false) {
