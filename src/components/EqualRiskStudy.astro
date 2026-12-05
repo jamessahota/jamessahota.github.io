@@ -1,0 +1,24 @@
+---
+import result from '../../public/data/equal-risk/winter-2025.json';
+const dollars = (v:string, digits=0) => Number(v).toLocaleString('en-US',{style:'currency', currency:'USD',minimumFractionDigits:digits,maximumFractionDigits:digits});
+const pct = (v:string) => Number(v).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:3})+'%';
+---
+<section id="equal-risk" class="block" aria-labelledby="equal-risk-title">
+  <h2 id="equal-risk-title">Historical risk comparison</h2>
+  <p class="context">3 November–31 December 2025 · {result.sessions} settlements · $1 million per strategy · zero costs. Each strategy targeted $2,500 of estimated P&amp;L volatility when taking risk. Release trades use earlier intraday release moves. Daily strategies use earlier settlement changes.</p>
+  {(['exact','capped'] as const).map(mode => <details open={mode==='exact'}>
+    <summary><strong>{mode==='exact'?'Equal estimated risk':'With a $500,000 limit per leg'}</strong></summary>
+    <div class="session-body">
+      <p>{mode==='exact'?'Fractional contracts and uncapped notional let each strategy reach the target. Cushing required up to '+dollars(result.summary.exact['Cushing original'].max_leg_at_sizing_usd)+' per leg.':'All four face the same risk and notional ceilings. The three spread strategies use whole contracts. Reverse carry uses its usual fractional portfolio weights.'}</p>
+      <div class="table-scroll" role="region" tabindex="0" aria-label={mode+' risk comparison'}>
+      <table><thead><tr><th scope="col">Strategy</th><th scope="col">Active sessions</th><th scope="col">Mean estimated risk at sizing</th><th scope="col">Cumulative P&amp;L</th><th scope="col">Return</th><th scope="col">Max drawdown</th><th scope="col">Realized daily P&amp;L volatility</th></tr></thead>
+      <tbody>{Object.entries(result.summary[mode]).map(([name,r])=><tr><th scope="row">{name}</th><td>{r.active_sessions} / {result.sessions}</td><td>{dollars(r.mean_risk_at_sizing_usd)}</td><td>{dollars(r.pnl,2)}</td><td>{pct(r.return_pct)}</td><td>{pct(r.max_drawdown_pct)}</td><td>{dollars(r.realized_daily_pnl_sd_usd)}</td></tr>)}</tbody></table></div>
+    </div></details>)}
+  <p class="subtext">Drawdown is measured from peak closing equity, including opening cash. Realized daily volatility includes days spent flat. This retrospective winter uses rules chosen later. Gasoline uses the archived 15-minute entry delay and one-hour hold, Cushing uses its original direction, and reverse carry includes WTI.</p>
+  <p class="subtext"><a href="/data/equal-risk/winter-2025-daily.csv">Daily results and drawdowns (CSV)</a> · <a href="/data/equal-risk/winter-2025.json">Summary and calculation fingerprints (JSON)</a></p>
+</section>
+<style>
+  details {padding:.6rem 0}
+  .session-body {padding:.6rem 0}
+  .subtext {margin-top:.8rem}
+</style>

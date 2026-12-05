@@ -1,0 +1,114 @@
+{
+  "start": "2025-11-03",
+  "end": "2025-12-31",
+  "sessions": 41,
+  "capital": "1000000",
+  "budget": "2500",
+  "per_leg_cap": "500000",
+  "cost_usd": "0",
+  "summary": {
+    "capped": {
+      "Gasoline–WTI": {
+        "pnl": "3739.8000",
+        "return_pct": "0.3739800",
+        "max_drawdown_pct": "-0.2284208406483334920417503200",
+        "active_sessions": 8,
+        "sizing_decisions": 8,
+        "mean_risk_at_sizing_usd": "949.6766024723494382028444450",
+        "realized_daily_pnl_sd_usd": "619.6344767526156665237090835",
+        "max_leg_at_sizing_usd": "495448.8000",
+        "drawdown_peak": "2025-12-17",
+        "drawdown_trough": "2025-12-31"
+      },
+      "Cushing original": {
+        "pnl": "160.00",
+        "return_pct": "0.01600",
+        "max_drawdown_pct": "-0.00800",
+        "active_sessions": 5,
+        "sizing_decisions": 5,
+        "mean_risk_at_sizing_usd": "214.708424253055020100327158",
+        "realized_daily_pnl_sd_usd": "30.73093301386144091684597337",
+        "max_leg_at_sizing_usd": "484480.00",
+        "drawdown_peak": "opening",
+        "drawdown_trough": "2025-12-03"
+      },
+      "Reverse carry": {
+        "pnl": "8621.076868378000",
+        "return_pct": "0.862107686837800",
+        "max_drawdown_pct": "-1.161761800313858726388502040",
+        "active_sessions": 40,
+        "sizing_decisions": 41,
+        "mean_risk_at_sizing_usd": "2500.000000000000000000000000",
+        "realized_daily_pnl_sd_usd": "2980.145649285335748749210505",
+        "max_leg_at_sizing_usd": "147440.6476954262312311210613",
+        "drawdown_peak": "2025-11-13",
+        "drawdown_trough": "2025-12-05"
+      },
+      "Henry Hub winter spread": {
+        "pnl": "-2260.000",
+        "return_pct": "-0.22600",
+        "max_drawdown_pct": "-0.6872852233676975945017182100",
+        "active_sessions": 10,
+        "sizing_decisions": 2,
+        "mean_risk_at_sizing_usd": "2302.640682032073899941756985",
+        "realized_daily_pnl_sd_usd": "1524.178667268407073796016920",
+        "max_leg_at_sizing_usd": "387200.00",
+        "drawdown_peak": "2025-12-04",
+        "drawdown_trough": "2025-12-08"
+      }
+    },
+    "exact": {
+      "Gasoline–WTI": {
+        "pnl": "11490.761755944814581955499",
+        "return_pct": "1.149076175594481458195549900",
+        "max_drawdown_pct": "-0.5030903780335550790397423500",
+        "active_sessions": 8,
+        "sizing_decisions": 8,
+        "mean_risk_at_sizing_usd": "2500.000000000000000000000000",
+        "realized_daily_pnl_sd_usd": "1565.303795268086687179124125",
+        "max_leg_at_sizing_usd": "1692251.952285620396203356735",
+        "drawdown_peak": "2025-12-17",
+        "drawdown_trough": "2025-12-31"
+      },
+      "Cushing original": {
+        "pnl": "2442.236936429674111577349",
+        "return_pct": "0.244223693642967411157734900",
+        "max_drawdown_pct": "-0.0869510429550315511077981500",
+        "active_sessions": 5,
+        "sizing_decisions": 5,
+        "mean_risk_at_sizing_usd": "2500.000000000000000000000000",
+        "realized_daily_pnl_sd_usd": "413.9098176808885752874336126",
+        "max_leg_at_sizing_usd": "6582205.833122142342178547421",
+        "drawdown_peak": "opening",
+        "drawdown_trough": "2025-12-03"
+      },
+      "Reverse carry": {
+        "pnl": "8621.076820725436873349277",
+        "return_pct": "0.862107682072543687334927700",
+        "max_drawdown_pct": "-1.161761807333183488888649870",
+        "active_sessions": 40,
+        "sizing_decisions": 41,
+        "mean_risk_at_sizing_usd": "2500.000000000000000000000000",
+        "realized_daily_pnl_sd_usd": "2980.145659359832074377552484",
+        "max_leg_at_sizing_usd": "147440.6476954262312311210613",
+        "drawdown_peak": "2025-11-13",
+        "drawdown_trough": "2025-12-05"
+      },
+      "Henry Hub winter spread": {
+        "pnl": "-2534.7296655463242553445793",
+        "return_pct": "-0.2534729665546324255344579300",
+        "max_drawdown_pct": "-0.7309422341852202306299601900",
+        "active_sessions": 10,
+        "sizing_decisions": 2,
+        "mean_risk_at_sizing_usd": "2500",
+        "realized_daily_pnl_sd_usd": "1636.133591041221492936598441",
+        "max_leg_at_sizing_usd": "411822.5178585177507721389083",
+        "drawdown_peak": "2025-12-04",
+        "drawdown_trough": "2025-12-08"
+      }
+    }
+  },
+  "input_sha256": "c9fb00744376c1517726a84a596bff631dc12ba332245a4e681a8b408623ecc9",
+  "replay_sha256": "bcfb93644c11bc30caab17015bf0bb7e2156b2a763570bee544f7070de6028eb",
+  "sources_sha256": "69c8191791fbc2f913ebb2483f8f9f923ff327e2084cc489652d870e21bf043e"
+}

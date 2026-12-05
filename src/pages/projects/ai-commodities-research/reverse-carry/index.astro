@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import BaseLayout from '../../../../layouts/BaseLayout.astro';
 import fillSnapshot from '../../../../../public/data/reverse-carry/fill-prices.json';
 import { reconcileFillPrices, type FillPrices } from '../../../../lib/reverse-fill-prices';
+import EqualRiskStudy from '../../../../components/EqualRiskStudy.astro';
 import ResearchOverview from '../../../../components/ResearchOverview.astro';
 import gasolineLaunch from '../../../../../public/data/gasoline-inventory/forward-launch.json';
 import { validateForward, gasolineRuleSha, type ForwardRecord } from '../../../../lib/gasoline-forward';
@@ -51,6 +52,7 @@ const sections = [['research-overview','Research overview'],['gasoline-inventory
     </header>
 
     <ResearchOverview reverse={feed} gas={gas} gasoline={gasoline} />
+    <EqualRiskStudy />
     <GasolineInventoryStudy />
     <div data-method-comparison set:html={renderToString(h(MethodComparison,{reverse:feed,gas}))} />
     <div data-gas-panel data-rule-hash={gas.rule_sha256} data-frozen-at={gas.frozen_at_utc}>
