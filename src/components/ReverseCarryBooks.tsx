@@ -145,8 +145,9 @@ export function ReverseCarryBooks({feed, dataPath, prices}: {feed: TrackRecord; 
             && s.books.with_wti.entry_status === s.books.without_wti.entry_status;
           const sharedNext = matchingTargets(s);
           const heldSame = sessionIndex === 0 || matchingHoldings(feed.sessions[sessionIndex - 1]);
-          const sharedAmounts = heldSame && sameAttribution(s, !rows[0].status, !rows[1].status);
-          const amounts = rows.map(p => dailyAttribution(s, p.id, !p.status));
+          const prior = feed.sessions[sessionIndex - 1]?.books;
+          const sharedAmounts = heldSame && prior?.with_wti.equity_usd === prior?.without_wti.equity_usd && sameAttribution(s, !rows[0].status, !rows[1].status);
+          const amounts = rows.map(p => dailyAttribution(s, p.id, !p.status, prior?.[p.id].equity_usd));
           const summary = (p: typeof rows[number]) => p.status ?? (p.account.trades.length === 1 ? '1 paper fill' : p.account.trades.length + ' paper fills');
           return <details open={index === 0} id={'session-' + s.session}>
           <summary><strong><time dateTime={s.session}>{day(s.session)}</time></strong><span>{summary(rows[0])}</span>
@@ -169,7 +170,7 @@ export function ReverseCarryBooks({feed, dataPath, prices}: {feed: TrackRecord; 
             <h3>Daily P&amp;L by market</h3>
             <div class="table-scroll attribution" tabIndex={0} role="region" aria-label={'Daily P&L by market on ' + s.session}>
               <table>
-                <caption class="visually-hidden">Settlement-to-settlement P&amp;L by market on {day(s.session)}</caption>
+                <caption>Each percentage is the market’s contribution to the daily portfolio return, measured against equity at the previous settlement.</caption>
                 <thead><tr><th scope="col">Market</th><th scope="col">{sharedAmounts
                   ? <><span data-primary-only>With WTI</span><span data-compare-only>Both portfolios</span></> : 'With WTI'}</th>
                   {!sharedAmounts && <th scope="col" data-compare-only>Without WTI</th>}</tr></thead>

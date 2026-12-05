@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
-import {cushingReader, gasMetrics, reverseMetrics} from '../src/lib/research-overview.ts';
+import {cushingReader, gasMetrics, gasolineMetrics, reverseMetrics} from '../src/lib/research-overview.ts';
 import {reconcileFillPrices,fillLabel} from '../src/lib/reverse-fill-prices.ts';
 
 const local = path => JSON.parse(readFileSync(new URL(path,import.meta.url)));
@@ -33,6 +33,14 @@ test('only settled, matched Cushing forward trades contribute to the original-ru
   });
   const first=await audit();
   assert.deepEqual(first,await audit());
-  assert.equal(first.activity,'1 closed · 2 directional signals');assert.equal(first.pnl,'$30.00');
+  assert.equal(first.activity,'1 closed · 2 directional signals');assert.equal(first.pnl,'$30.00 (0.03%)');
   assert.equal(first.worst,'$0.00');
+});
+
+test('overview cumulative percentages use each strategy’s own return basis and keep unmeasured results pending',()=>{
+  const fraction = v => new Intl.NumberFormat('en-US',{style:'percent',minimumFractionDigits:2}).format(v);
+  const latest = feed.sessions.at(-1).books.with_wti;
+  assert.ok(reverseMetrics(feed).pnl.endsWith('('+fraction(Number(latest.cumulative_pnl_usd)/Number(feed.reference_capital_usd))+')'));
+  assert.equal(gasMetrics({sessions:[{positions:{},cumulative_pnl_usd:'-550',cumulative_return_pct:'-0.055',session:'2026-12-08'}]}).pnl,'-$550.00 (-0.06%)');
+  assert.equal(gasolineMetrics({releases:[],cumulative_pnl_usd:null}).pnl,'Pending');
 });

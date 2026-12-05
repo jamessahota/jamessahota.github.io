@@ -109,18 +109,18 @@ test('attribution uses measured market amounts, distinguishes an excluded market
   primary.daily_pnl_usd = '6';
   comparison.daily_market_pnl_usd = { NG: '-3.12', RB: '9.12' };
   comparison.daily_pnl_usd = '6';
-  assert.deepEqual(dailyAttribution(session, 'with_wti', true), { NG: '-$3.12', RB: '$7.12', CL: '$2.00' });
-  assert.deepEqual(dailyAttribution(session, 'without_wti', false), { NG: 'Pending', RB: 'Pending', CL: 'Outside portfolio' });
-  assert.deepEqual(dailyAttribution(session, 'without_wti', true), { NG: '-$3.12', RB: '$9.12', CL: 'Outside portfolio' });
+  assert.deepEqual(dailyAttribution(session, 'with_wti', true, '1000'), { NG: '-$3.12 (-0.31%)', RB: '$7.12 (0.71%)', CL: '$2.00 (0.20%)' });
+  assert.deepEqual(dailyAttribution(session, 'without_wti', false, '1000'), { NG: 'Pending', RB: 'Pending', CL: 'Outside portfolio' });
+  assert.deepEqual(dailyAttribution(session, 'without_wti', true, '1000'), { NG: '-$3.12 (-0.31%)', RB: '$9.12 (0.91%)', CL: 'Outside portfolio' });
   assert.equal(sameAttribution(session, true, true), false, 'Equal totals can have different drivers');
   primary.daily_market_pnl_usd = { NG: '-3.120', RB: '9.120', CL: '-0.000' };
   assert.equal(sameAttribution(session, true, true), true);
   assert.equal(sameAttribution(session, true, false), false);
   primary.daily_market_pnl_usd.CL = '0.000001';
-  assert.throws(() => dailyAttribution(session, 'with_wti', true));
+  assert.throws(() => dailyAttribution(session, 'with_wti', true, '1000'));
   primary.daily_market_pnl_usd.CL = '0';
   delete primary.daily_market_pnl_usd.NG;
-  assert.throws(() => dailyAttribution(session, 'with_wti', true));
+  assert.throws(() => dailyAttribution(session, 'with_wti', true, '1000'));
 });
 
 test('the daily market breakdown shows each book’s published contributions only from its first result', () => {
@@ -144,7 +144,7 @@ test('the daily market breakdown shows each book’s published contributions onl
           assert.match(value ?? visible(row), /outside portfolio|excluded/i);
         } else {
           assert.ok(Object.hasOwn(session.books[book].daily_market_pnl_usd, market));
-          const expected = index < first[book] ? 'Pending' : money.format(Number(amount));
+          const expected = index < first[book] ? 'Pending' : money.format(Number(amount)) + ' (' + (100 * Number(amount) / Number(record.sessions[index - 1].books[book].equity_usd)).toFixed(2) + '%)';
           assert.equal(value ?? primaryValue, expected, session.session + ' ' + book + ' ' + market);
         }
       }

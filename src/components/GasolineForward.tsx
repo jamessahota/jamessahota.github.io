@@ -2,7 +2,7 @@
 import { gasolineMetrics, renderMetrics } from '../lib/research-overview';
 import { useEffect, useState } from 'preact/hooks';
 import { day, timestamp, usd } from '../lib/reverse-carry';
-import { acceptForward, eligibleTarget, firstGasolineRelease, gasolineForwardUrl, releaseStatuses, type ForwardRecord, type ForwardRelease } from '../lib/gasoline-forward';
+import { acceptForward, eligibleTarget, firstGasolineRelease, gasolinePnl, gasolineReferenceLabel, gasolineForwardUrl, releaseStatuses, type ForwardRecord, type ForwardRelease } from '../lib/gasoline-forward';
 
 const cash = (value: string | null | undefined) => value == null ? 'Pending' : usd(value);
 const change = new Intl.NumberFormat('en-US', {signDisplay: 'exceptZero'});
@@ -21,7 +21,7 @@ const reasons: Record<string, string> = {
 function Release({row}: {row: ForwardRelease}) {
   const contracts = row.contracts;
   return <details>
-    <summary><strong>{day(row.release_date)}</strong><span>{releaseStatuses[row.status]}{row.pnl_usd !== null && <> · {usd(row.pnl_usd)}</>}</span></summary>
+    <summary><strong>{day(row.release_date)}</strong><span>{releaseStatuses[row.status]}{row.pnl_usd !== null && <> · {gasolinePnl(row.pnl_usd)}</>}</span></summary>
     <div class="session-body">
       <p>Scheduled release {stamp(row.scheduled_at_utc)}.</p>
       <dl class="release-facts">
@@ -41,10 +41,10 @@ function Release({row}: {row: ForwardRelease}) {
           return <tr key={root}><th scope="row">{action} {contracts[root].ticker}<small>{isGas ? 'Gasoline · $/gallon' : 'WTI · $/barrel'}</small></th>
             <td>{row.entry![root].open}<small>{stamp(row.entry!.window_start_utc)}</small></td>
             <td>{row.exit ? <>{row.exit[root].open}<small>{stamp(row.exit.window_start_utc)}</small></> : 'Pending'}</td>
-            <td>{cash(isGas ? row.gasoline_pnl_usd : row.wti_pnl_usd)}</td></tr>;
+            <td>{gasolinePnl(isGas ? row.gasoline_pnl_usd : row.wti_pnl_usd)}</td></tr>;
         })}</tbody></table>
       </div>}
-      {row.pnl_usd !== null && <p class="book-entry">Spread P&amp;L <strong>{cash(row.pnl_usd)}</strong> · Cumulative {cash(row.cumulative_pnl_usd)} · Drawdown {cash(row.drawdown_usd)}</p>}
+      {row.pnl_usd !== null && <p class="book-entry">Spread P&amp;L <strong>{gasolinePnl(row.pnl_usd)}</strong> · Cumulative {gasolinePnl(row.cumulative_pnl_usd)} · Drawdown {cash(row.drawdown_usd)}</p>}
     </div>
   </details>;
 }
@@ -89,11 +89,11 @@ export default function GasolineForward({initial}: {initial: ForwardRecord | nul
   const noFills = feed ? feed.eligible_count-feed.settled_count : 0;
   return <section id="gasoline-forward" aria-labelledby="gasoline-forward-heading">
     <div class="section-line"><h3 id="gasoline-forward-heading">Forward paper test</h3><a class="arrow-link" href={gasolineForwardUrl}>Public ledger</a></div>
-    <p class="context">Record the Trading Economics analyst consensus before the EIA release. Wait 15 minutes after observing the EIA figure, take one gasoline contract against one WTI contract and hold for 60 minutes from entry. Trading costs are zero. The review comes after {eligibleTarget} eligible releases.</p>
+    <p class="context">Record the Trading Economics analyst consensus before the EIA release. Wait 15 minutes after observing the EIA figure, take one gasoline contract against one WTI contract and hold for 60 minutes from entry. Trading costs are zero. The ledger records dollars per spread. Trade, leg and cumulative percentages use {gasolineReferenceLabel} of reference capital for comparison. The review comes after {eligibleTarget} eligible releases.</p>
     <dl class="metrics forward-metrics">
       <div><dt>Eligible releases</dt><dd>{feed ? feed.eligible_count+' / '+eligibleTarget : 'Pending'}</dd></div>
       <div><dt>Closed spreads</dt><dd>{feed?.settled_count ?? 'Pending'}</dd></div>
-      <div><dt>Cumulative P&amp;L</dt><dd>{cash(feed?.cumulative_pnl_usd)}</dd></div>
+      <div><dt>Cumulative P&amp;L</dt><dd>{gasolinePnl(feed?.cumulative_pnl_usd)}</dd></div>
       <div><dt>Drawdown from peak</dt><dd>{cash(feed?.drawdown_usd)}</dd></div>
       <div><dt>Max drawdown</dt><dd>{cash(feed?.max_drawdown_usd)}</dd></div>
     </dl>

@@ -115,9 +115,9 @@ export function checkedMarketPnl(session: Session, book: Book) {
   return amounts;
 }
 
-export function dailyAttribution(session: Session, book: Book, hasResult: boolean): Record<Market, string> {
+export function dailyAttribution(session: Session, book: Book, hasResult: boolean, previousEquity: string | undefined): Record<Market, string> {
   const amounts = hasResult ? checkedMarketPnl(session, book) : null;
-  const display = (root: Market) => amounts ? usd(amounts[root]) : 'Pending';
+  const display = (root: Market) => amounts ? pnlOnCapital(amounts[root], previousEquity) : 'Pending';
   return { NG: display('NG'), RB: display('RB'), CL: book === 'with_wti' ? display('CL') : 'Outside portfolio' };
 }
 
@@ -185,6 +185,18 @@ export const day = (value: string) => dates.format(new Date(value + 'T12:00:00Z'
 export const timestamp = (value: string) => times.format(new Date(value)) + ' ET';
 export const usd = (value: string | number) => dollars.format(Number(value));
 export const percent = (value: string | number) => percents.format(Number(value)) + '%';
+type Metric = string | number | null | undefined;
+
+export function pnlWithReturn(pnl: Metric, returnPct: Metric) {
+  if (pnl == null) return 'Pending';
+  return usd(pnl) + ' (' + (returnPct == null ? 'return unavailable' : percent(returnPct)) + ')';
+}
+
+export function pnlOnCapital(pnl: Metric, capital: Metric) {
+  const basis = Number(capital);
+  return pnlWithReturn(pnl, basis > 0 ? Number(pnl) / basis * 100 : null);
+}
+
 export function quantity(value: string) {
   const abs = value.replace(/^[+-]/, '');
   return abs.includes('.') ? abs.replace(/0+$/, '').replace(/\.$/, '') : abs;

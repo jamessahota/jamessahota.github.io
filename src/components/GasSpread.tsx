@@ -1,5 +1,5 @@
 /** @jsxImportSource preact */
-import { day, usd, percent, type TrackRecord } from '../lib/reverse-carry';
+import { day, usd, percent, pnlWithReturn, type TrackRecord } from '../lib/reverse-carry';
 import { comparisonAnchor, firstSignalSession, gasUrl, sharedWindow, type GasRecord, type GasRow, type GasSignal } from '../lib/gas-spread';
 
 const chicago = new Intl.DateTimeFormat('en-US',{timeZone:'America/Chicago',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit',second:'2-digit',timeZoneName:'short'});
@@ -69,7 +69,7 @@ export function GasSpread({feed,error=false}:{feed:GasRecord|null;error?:boolean
     </details>
     {feed && feed.sessions.length>0 && <div class="sessions"><h3>Gas spread ledger</h3>
       {[...feed.sessions].reverse().map(row=><details id={'gas-session-'+row.session} key={row.session}>
-        <summary><strong>{day(row.session)}</strong><span>{row.trades.length ? row.trades.length+' leg fills' : 'No fills'} · {money(row.daily_pnl_usd)}{row.daily_pnl_usd===null?' P&L':''}</span></summary>
+        <summary><strong>{day(row.session)}</strong><span>{row.trades.length ? row.trades.length+' leg fills' : 'No fills'} · {pnlWithReturn(row.daily_pnl_usd,row.daily_return_pct)}{row.daily_pnl_usd===null?' P&L':''}</span></summary>
         <div class="session-body">
           <p><strong>Next target for {day(row.signal.for_session)}</strong> · {target(row.signal)}. {describeReason(row.signal.reason)}.</p>
           <p class="subtext">{row.signal.recorded_at_utc ? <>Signal recorded {time(row.signal.recorded_at_utc)}.</> : <>Decision deadline {time(row.signal.deadline_utc)}.</>} Settlement {time(row.settlement_at_utc)}.</p>

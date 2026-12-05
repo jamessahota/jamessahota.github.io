@@ -52,3 +52,20 @@ test('gasoline release study reconciles paper fills, timestamps, direction and c
   assert.equal(ledger.commission_usd,'0');
   assert.equal(ledger.modeled_slippage_usd,'0');
 });
+
+test('dashboard pairs each historical leg and spread result with its reference percentage',()=>{
+  const page=readFileSync(new URL('../dist/projects/ai-commodities-research/reverse-carry/index.html', import.meta.url),'utf8');
+  const table=page.split('aria-label="Gasoline and WTI paper trades"')[1].split('</tbody>')[0];
+  const rows=table.split(/<tbody[^>]*>/)[1].match(/<tr[^>]*>[\s\S]*?<\/tr>/g);
+  const trades=ledger.events.filter(event=>event.paper_trade).reverse();
+  assert.equal(rows.length,trades.length);
+  for(const [i, row] of rows.entries()){
+    const values=[...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(-3).map(m=>m[1]);
+    const trade=trades[i].paper_trade;
+    for(const [j,field] of ['gasoline_pnl_usd','wti_pnl_usd','pnl_usd'].entries()){
+      const ratio=Number(trade[field])/100000;
+      const pct=new Intl.NumberFormat('en-US',{style:'percent',minimumFractionDigits:2}).format(ratio);
+      assert.ok(values[j].includes('('+pct+')'),trades[i].release_date+' '+field);
+    }
+  }
+});
