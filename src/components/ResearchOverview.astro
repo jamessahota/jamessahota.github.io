@@ -1,7 +1,8 @@
 ---
 import type { TrackRecord } from '../lib/reverse-carry';
 import type { GasRecord } from '../lib/gas-spread';
-import { gasolineForwardUrl, gasolineReferenceLabel, type ForwardRecord } from '../lib/gasoline-forward';
+import { comparisonCapitalLabel } from '../lib/comparison-capital';
+import { gasolineForwardUrl, type ForwardRecord } from '../lib/gasoline-forward';
 import { gasMetrics, gasolineMetrics, reverseMetrics } from '../lib/research-overview';
 interface Props { reverse: TrackRecord; gas: GasRecord; gasoline: ForwardRecord }
 const { reverse, gas, gasoline } = Astro.props;
@@ -19,7 +20,7 @@ const methods = [
 ---
 <section id="research-overview" aria-labelledby="overview-title">
   <h2 id="overview-title">What we’re testing</h2>
-  <p class="context">Cumulative forward paper P&amp;L and return at zero cost. Daily portfolios use their $1 million opening balances. Cushing uses $100,000 of starting equity per strategy. Gasoline–WTI records dollars per spread. Its percentages express that P&amp;L per {gasolineReferenceLabel} of reference capital. Drawdown measures the largest fall from a prior peak. Event-study drawdowns are in dollars. Daily portfolio drawdowns are percentages of peak equity.</p>
+  <p class="context">Each cumulative return is the recorded forward P&amp;L divided by {comparisonCapitalLabel}. The daily portfolios start with that balance. Cushing and gasoline–WTI trade one contract per leg. All four use zero trading costs and have different market exposures and observation periods. Event-study drawdowns are in dollars. Daily portfolio drawdowns are percentages of peak equity.</p>
   <div class="research-grid">{methods.map(m => <article class="research-card" data-research-method={m.key} data-forward-ledger={m.key==='gasoline' ? gasolineForwardUrl : undefined}>
     <p class="role">{m.role}</p><h3>{m.name}</h3><p class="question">{m.question}</p>
     <dl><div><dt>Forward record</dt><dd data-metric="activity">{m.metrics.activity}</dd></div>

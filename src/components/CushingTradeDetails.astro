@@ -1,5 +1,6 @@
 ---
-import { startingEquityUsd, strategies, strategyNames, tradeCells, type Trade } from '../lib/cushing-trades';
+import { comparisonCapitalLabel } from '../lib/comparison-capital';
+import { strategies, strategyNames, tradeCells, type Trade } from '../lib/cushing-trades';
 
 interface Props {trade?: Trade}
 const { trade } = Astro.props;
@@ -24,7 +25,7 @@ const cells = trade ? tradeCells(trade) : {};
       <td data-cell={key + '_pnl'}>{cells[key + '_pnl']}</td><td data-cell={key + '_return'}>{cells[key + '_return']}</td>
     </tr>)}</tbody>
   </table>
-  <p class="sample-output__source">One contract per leg, 1,000 barrels per contract. Both positions close at the listed exit prices. Modeled fills use Massive minute bars. Fees and slippage are zero. Returns use ${startingEquityUsd.toLocaleString('en-US')} of starting paper equity per strategy.</p>
+  <p class="sample-output__source">One contract per leg, 1,000 barrels per contract. Both positions close at the listed exit prices. Modeled fills use Massive minute bars. Fees and slippage are zero. Returns divide the recorded spread P&amp;L by {comparisonCapitalLabel}, the common dashboard comparison balance.</p>
 </div>
 <style>
   .cushing-trade[hidden] { display:none; }

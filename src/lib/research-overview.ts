@@ -1,15 +1,16 @@
 import { day, firstResultIndices, percent, usd, pnlOnCapital, pnlWithReturn, type TrackRecord } from './reverse-carry.ts';
 import { type GasRecord } from './gas-spread.ts';
-import { gasolinePnl, type ForwardRecord } from './gasoline-forward.ts';
+import { comparisonPnl } from './comparison-capital.ts';
+import { type ForwardRecord } from './gasoline-forward.ts';
 import { fetchPublishedDates, fetchStatus } from './cushing-status.ts';
-import { fetchSettledTrade, startingEquityUsd, type Trade } from './cushing-trades.ts';
+import { fetchSettledTrade, type Trade } from './cushing-trades.ts';
 
 export interface OverviewMetrics { activity: string; pnl: string; worst: string; asOf: string }
 const cash = (value: string | null | undefined) => value == null ? 'Pending' : usd(value);
 
 export function gasolineMetrics(feed: ForwardRecord): OverviewMetrics {
   const last = feed.releases.at(-1);
-  return { activity: feed.settled_count+' closed · '+feed.eligible_count+' eligible', pnl: gasolinePnl(feed.cumulative_pnl_usd),
+  return { activity: feed.settled_count+' closed · '+feed.eligible_count+' eligible', pnl: comparisonPnl(feed.cumulative_pnl_usd),
     worst: cash(feed.max_drawdown_usd), asOf: last ? 'Release of '+day(last.release_date) : 'Awaiting first release' };
 }
 
@@ -69,7 +70,7 @@ export function cushingReader(fetcher: typeof fetch = fetch) {
       worst = Math.min(worst, balance - peak);
     }
     return { activity: completed+' closed · '+eligible+' directional signals',
-      pnl: completed ? pnlOnCapital(balance / 100, startingEquityUsd) : 'Pending', worst: completed ? usd(worst / 100) : 'Pending',
+      pnl: completed ? comparisonPnl(balance / 100) : 'Pending', worst: completed ? usd(worst / 100) : 'Pending',
       asOf: dates.length ? 'Release of '+day(dates.at(-1)!) : 'First forward release December 9' };
   };
 }

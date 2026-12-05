@@ -21,7 +21,7 @@ test('the frozen replay renders all four quotes, three opening positions, exact 
   const html = readFileSync(new URL('../dist/projects/ai-commodities-research/cushing-results/index.html',import.meta.url),'utf8');
   assert.doesNotMatch(html,/sign-in required|private trade and P&amp;L ledger|Private settlement and P&amp;L/i);
   const history = html.split('id="cushing-replay-example"').at(-1);
-  for (const expected of ['$83.10','$82.94','$81.75','$81.56','+$30.00','−$30.00','+0.03%','−0.03%','Short 1','Long 1', '/v1/trades/2026-11-25']) {
+  for (const expected of ['$83.10','$82.94','$81.75','$81.56','+$30.00','−$30.00','+0.003%','−0.003%','Short 1','Long 1', '/v1/trades/2026-11-25']) {
     assert.ok(history.includes(expected),expected);
   }
   for (const details of html.split('data-trade-details').slice(1)) {

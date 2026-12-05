@@ -33,7 +33,7 @@ test('only settled, matched Cushing forward trades contribute to the original-ru
   });
   const first=await audit();
   assert.deepEqual(first,await audit());
-  assert.equal(first.activity,'1 closed · 2 directional signals');assert.equal(first.pnl,'$30.00 (0.03%)');
+  assert.equal(first.activity,'1 closed · 2 directional signals');assert.equal(first.pnl,'$30.00 (0.003%)');
   assert.equal(first.worst,'$0.00');
 });
 

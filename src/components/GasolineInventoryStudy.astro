@@ -1,9 +1,10 @@
 ---
+import { comparisonCapitalLabel, comparisonPnl } from '../lib/comparison-capital';
 import comparisons from '../../public/data/gasoline-inventory/research-comparisons.json';
 import study from '../../public/data/gasoline-inventory/study.json';
 import launch from '../../public/data/gasoline-inventory/forward-launch.json';
 import GasolineForward from './GasolineForward';
-import { gasolinePnl, gasolineReferenceLabel, gasolineRuleSha, validateForward, type ForwardRecord } from '../lib/gasoline-forward';
+import { gasolineRuleSha, validateForward, type ForwardRecord } from '../lib/gasoline-forward';
 
 const initial = launch as ForwardRecord | null;
 if (initial) validateForward(initial, gasolineRuleSha);
@@ -24,19 +25,19 @@ const ledger = '/data/gasoline-inventory/study.json';
   <GasolineForward initial={initial} client:load />
   <details class="history"><summary><strong>Historical study and trades</strong></summary>
   <h3 class="history-heading">Historical study</h3>
-  <p class="context">The same 70 releases supplied all three timing comparisons. The last eight are included in the full sample. The study records dollars per spread. For comparison, each percentage shows that P&amp;L as a share of {gasolineReferenceLabel} of reference capital. Each leg’s percentage is its contribution to the spread result.</p>
+  <p class="context">The same 70 releases supplied all three timing comparisons. The last eight are included in the full sample. The study records dollars per spread. For comparison, each percentage shows that P&amp;L as a share of {comparisonCapitalLabel} of reference capital. Each leg’s percentage is its contribution to the spread result.</p>
   <div class="table-scroll"><table><caption>Historical P&amp;L for one gasoline–WTI spread at zero cost</caption>
     <thead><tr><th scope="col">Timing</th><th scope="col">All 70</th><th scope="col">Last 8</th></tr></thead>
-    <tbody>{comparisons.timing.map(r=><tr><th scope="row">{r.label}</th><td>{gasolinePnl(r.all)}</td><td>{gasolinePnl(r.last)}</td></tr>)}</tbody>
+    <tbody>{comparisons.timing.map(r=><tr><th scope="row">{r.label}</th><td>{comparisonPnl(r.all)}</td><td>{comparisonPnl(r.last)}</td></tr>)}</tbody>
   </table></div>
-  <p class="setup">Switching to long both contracts on selected releases earned {gasolinePnl(comparisons.overlay)} on the same 70. We retired that variation. In a separate July–September 2025 test, the full-session momentum filter earned {gasolinePnl(comparisons.full_session.filter.pnl_usd)} versus {gasolinePnl(comparisons.full_session.always_long.pnl_usd)} for buying both every session. Its next 63-session comparison, starting December 7, 2026, is an offline study.</p>
+  <p class="setup">Switching to long both contracts on selected releases earned {comparisonPnl(comparisons.overlay)} on the same 70. We retired that variation. In a separate July–September 2025 test, the full-session momentum filter earned {comparisonPnl(comparisons.full_session.filter.pnl_usd)} versus {comparisonPnl(comparisons.full_session.always_long.pnl_usd)} for buying both every session. Its next 63-session comparison, starting December 7, 2026, is an offline study.</p>
   <p class="subtext"><a href="/data/gasoline-inventory/research-comparisons.json">Comparison results and source fingerprints</a></p>
   <h4>Original entry trade ledger</h4>
   <p class="context">2 April 2025 to 2 December 2026 · Original entry · One-hour hold</p>
   <dl class="study-metrics">
-    <div><dt>Total paper P&amp;L</dt><dd>{gasolinePnl(totals.paper_sum_usd)}</dd></div>
-    <div><dt>Average per trade</dt><dd>{gasolinePnl(totals.paper_mean_usd)}</dd></div>
-    <div><dt>Median per trade</dt><dd>{gasolinePnl(totals.paper_median_usd)}</dd></div>
+    <div><dt>Total paper P&amp;L</dt><dd>{comparisonPnl(totals.paper_sum_usd)}</dd></div>
+    <div><dt>Average per trade</dt><dd>{comparisonPnl(totals.paper_mean_usd)}</dd></div>
+    <div><dt>Median per trade</dt><dd>{comparisonPnl(totals.paper_median_usd)}</dd></div>
     <div><dt>Winning / losing trades</dt><dd>{totals.wins} / {totals.losses}</dd></div>
   </dl>
   <p class="setup">Each leg fills at its first traded price in the first shared minute after a timestamped gasoline report and a one-second decision delay. The exit uses the same price rule one hour later. Fees, commissions and modeled slippage are zero.</p>
@@ -44,10 +45,10 @@ const ledger = '/data/gasoline-inventory/study.json';
     <summary><strong>Coverage and release timing</strong><span>{totals.paper_count} paper trades from {totals.release_count} releases</span></summary>
     <div class="study-notes">
       <p>{totals.survey_count} releases had an analyst survey published before the release. On {totals.timed_signal_count} dates, a timestamped report gave enough detail to take a position. {totals.paper_count} had paired entry and exit prices. Each observation contributes one spread to the total.</p>
-      {totals.dow_jones_survey.count < totals.paper_count && <p>The {totals.dow_jones_survey.count} trades using the Dow Jones survey alone produced {gasolinePnl(totals.dow_jones_survey.sum_usd)}. Other weeks use a separately identified, pre-release analyst survey.</p>}
-      <p>{totals.year_results.map(value => <span class="year-result">{value.year} · {value.count} trades · {gasolinePnl(value.pnl_usd)}</span>)}</p>
-      <p>Among {totals.schedule_matched_count} trades with a verified scheduled release time, the median entry came {totals.median_entry_minutes_after_schedule} minutes later. For {feed.count} trades the archive records the gasoline figure’s arrival to the millisecond. Those first-minute paper fills produced {gasolinePnl(feed.sum_usd)} combined. Other dates use the earliest verifiable public report we found.</p>
-      {native.count > 0 && <p>On {native.count} dates the exchange-listed gasoline–WTI spread itself traded in both qualifying windows. Using those spread trades gave {gasolinePnl(native.spread_pnl_usd)}, compared with {gasolinePnl(native.leg_pnl_usd)} from trading the two legs separately on the same dates.</p>}
+      {totals.dow_jones_survey.count < totals.paper_count && <p>The {totals.dow_jones_survey.count} trades using the Dow Jones survey alone produced {comparisonPnl(totals.dow_jones_survey.sum_usd)}. Other weeks use a separately identified, pre-release analyst survey.</p>}
+      <p>{totals.year_results.map(value => <span class="year-result">{value.year} · {value.count} trades · {comparisonPnl(value.pnl_usd)}</span>)}</p>
+      <p>Among {totals.schedule_matched_count} trades with a verified scheduled release time, the median entry came {totals.median_entry_minutes_after_schedule} minutes later. For {feed.count} trades the archive records the gasoline figure’s arrival to the millisecond. Those first-minute paper fills produced {comparisonPnl(feed.sum_usd)} combined. Other dates use the earliest verifiable public report we found.</p>
+      {native.count > 0 && <p>On {native.count} dates the exchange-listed gasoline–WTI spread itself traded in both qualifying windows. Using those spread trades gave {comparisonPnl(native.spread_pnl_usd)}, compared with {comparisonPnl(native.leg_pnl_usd)} from trading the two legs separately on the same dates.</p>}
       <p>{counts.missing_pre_release_survey || 0} releases lacked a verified survey, {counts.no_verified_signal_time || 0} lacked a verified signal time, and {counts.missing_price_pair || 0} lacked paired prices. The ledger includes every release and its status.</p>
       <p>The ledger links each pre-release analyst survey and each dated EIA report. Futures prices come from Massive’s NYMEX one-minute trade bars. Same-day contract records establish the nearest common delivery month, with more than seven days to either expiry. The fill rule allows one extra minute for both legs to trade.</p>
     </div>
@@ -65,7 +66,7 @@ const ledger = '/data/gasoline-inventory/study.json';
           <td>{time(p.entry.window_start_utc)} / {time(p.exit.window_start_utc)}</td>
           <td>{p.contracts.RB.ticker}<br/>{p.entry.RB.open} / {p.exit.RB.open}</td>
           <td>{p.contracts.CL.ticker}<br/>{p.entry.CL.open} / {p.exit.CL.open}</td>
-          <td>{gasolinePnl(p.gasoline_pnl_usd)}</td><td>{gasolinePnl(p.wti_pnl_usd)}</td><td>{gasolinePnl(p.pnl_usd)}</td>
+          <td>{comparisonPnl(p.gasoline_pnl_usd)}</td><td>{comparisonPnl(p.wti_pnl_usd)}</td><td>{comparisonPnl(p.pnl_usd)}</td>
         </tr>})}</tbody>
       </table>
     </div>

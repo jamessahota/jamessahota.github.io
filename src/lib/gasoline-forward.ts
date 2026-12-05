@@ -1,11 +1,8 @@
-import { exactSumEquals, pnlOnCapital } from './reverse-carry.ts';
+import { exactSumEquals } from './reverse-carry.ts';
 
 export const gasolineForwardUrl = 'https://cushing-paper-status.satohj412.chatgpt.site/v1/gasoline-inventory/track-record.json';
 export const firstGasolineRelease = '2026-12-09';
 export const eligibleTarget = 20;
-export const gasolineReferenceUsd = 100_000;
-export const gasolineReferenceLabel = '$' + gasolineReferenceUsd.toLocaleString('en-US');
-export const gasolinePnl = (pnl: Cash | undefined) => pnlOnCapital(pnl, gasolineReferenceUsd);
 export const gasolineRuleSha = 'b9eb9a6a552e46aecf99af2ffca3ce5f498ffc7faeee715341254c987c5aa62e';
 
 export const releaseStatuses = {

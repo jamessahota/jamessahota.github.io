@@ -63,8 +63,8 @@ test('dashboard pairs each historical leg and spread result with its reference p
     const values=[...row.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].slice(-3).map(m=>m[1]);
     const trade=trades[i].paper_trade;
     for(const [j,field] of ['gasoline_pnl_usd','wti_pnl_usd','pnl_usd'].entries()){
-      const ratio=Number(trade[field])/100000;
-      const pct=new Intl.NumberFormat('en-US',{style:'percent',minimumFractionDigits:2}).format(ratio);
+      const ratio=Number(trade[field])/1_000_000;
+      const pct=new Intl.NumberFormat('en-US',{style:'percent',minimumFractionDigits:2,maximumFractionDigits:Math.abs(ratio)<0.0001?6:2}).format(ratio);
       assert.ok(values[j].includes('('+pct+')'),trades[i].release_date+' '+field);
     }
   }
