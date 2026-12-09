@@ -424,7 +424,10 @@ const education = defineCollection({
     location: z.string(),
     qualification: z.string(),
     period: z.string(),
-    coursework: z.array(z.string()).optional(),
+    coursework: z.array(z.object({
+      subject: z.string().min(1),
+      courses: z.array(z.string()).min(1),
+    })).optional(),
     // Courses being taken now; shown as 'In progress' on the Experience page.
     courseworkInProgress: z.array(z.string()).optional(),
     activities: z.array(z.string()).optional(),

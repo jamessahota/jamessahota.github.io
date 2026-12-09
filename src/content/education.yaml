@@ -8,14 +8,18 @@
   qualification: B.S. Mathematics and B.A. Economics
   period: Expected May 2029
   coursework:
-    - Calculus III
-    - Introduction to Proofs in Analysis
-    - Abstract Linear Algebra
-    - Microeconomics
-    - Macroeconomics
-    - Financial Accounting
-    - "Trading: From Game Theory to Finance"
-  # Courses being taken now. Move them into `coursework` when the quarter ends.
+    - subject: Mathematics
+      courses:
+        - Calculus III
+        - Introduction to Proofs in Analysis
+        - Abstract Linear Algebra
+    - subject: Economics
+      courses:
+        - Microeconomics
+        - Macroeconomics
+        - Financial Accounting
+        - "Trading: From Game Theory to Finance"
+  # Courses being taken now. Move them into the appropriate subject when the quarter ends.
   courseworkInProgress: []
   activities:
     - Judo Club Vice President

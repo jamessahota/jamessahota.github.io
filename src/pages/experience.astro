@@ -120,11 +120,11 @@ const description =
       <section class="group" id="coursework" aria-labelledby="coursework-heading">
         <div class="section-head">
           <h2 id="coursework-heading">Selected coursework</h2>
-          <p class="label">University of Chicago</p>
+          <p class="label">{university.data.courseworkInProgress?.length ? 'University of Chicago' : 'Completed · University of Chicago'}</p>
         </div>
         <div class="cells coursework__grid" data-reveal>
           {[
-            { label: 'Completed', courses: university.data.coursework },
+            ...(university.data.coursework ?? []).map(({ subject, courses }) => ({ label: subject, courses })),
             { label: 'In progress', courses: university.data.courseworkInProgress },
           ].map(({ label, courses }) => courses?.length ? (
             <div class="cell coursework__group">
