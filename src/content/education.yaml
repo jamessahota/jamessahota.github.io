@@ -13,10 +13,10 @@
     - Abstract Linear Algebra
     - Microeconomics
     - Macroeconomics
-  # Courses being taken now. Move them into `coursework` when the quarter ends.
-  courseworkInProgress:
-    - Trading from Game Theory
     - Financial Accounting
+    - "Trading: From Game Theory to Finance"
+  # Courses being taken now. Move them into `coursework` when the quarter ends.
+  courseworkInProgress: []
   activities:
     - Judo Club Vice President
     - Italian Student Association President

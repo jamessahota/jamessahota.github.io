@@ -317,7 +317,8 @@ const description =
     }
 
     /* An odd one out at the end takes the full width. */
-    .capabilities > :last-child:nth-child(odd) {
+    .capabilities > :last-child:nth-child(odd),
+    .coursework__grid > :only-child {
       grid-column: 1 / -1;
     }
   }
