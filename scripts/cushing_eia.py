@@ -1,4 +1,4 @@
-"""Advance the public release index using only dated, official EIA Table 4 archives."""
+"""Advance the public release index using dated, official EIA report files."""
 import argparse
 import csv
 from datetime import date, datetime, time, timedelta, timezone
@@ -14,6 +14,12 @@ from urllib.error import HTTPError
 from urllib.parse import urljoin
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 from zoneinfo import ZoneInfo
+
+if __package__:
+    from . import cushing_wpsr
+else:
+    import cushing_wpsr
+
 
 FIRST = date(2026, 11, 25)  # First displayed EIA issue; trade eligibility is separate.
 INDEX = Path(__file__).resolve().parents[1] / "src/data/cushing-eia-releases.json"
@@ -51,12 +57,13 @@ def download(url):
         with build_opener(ExactEndpoint()).open(req, timeout=12) as response:
             if response.geturl() != url:
                 raise ValueError("Unexpected EIA redirect")
-            data = response.read(MAX_BYTES + 1)
+            limit = cushing_wpsr.MAX_DOWNLOAD if url.endswith("/" + cushing_wpsr.FILENAME) else MAX_BYTES
+            data = response.read(limit + 1)
     except HTTPError as error:
         if error.code == 404:
             return None
         raise
-    if not 0 < len(data) <= MAX_BYTES:
+    if not 0 < len(data) <= limit:
         raise ValueError("Empty or oversized EIA source")
     return data
 
@@ -93,6 +100,17 @@ def check_levels(current, previous, difference):
 
 
 def observe(day, fetch=download, clock=lambda: datetime.now(timezone.utc)):
+    if day >= cushing_wpsr.CUTOVER:
+        workbook_url = cushing_wpsr.archived_workbook(day)
+        workbook = fetch(workbook_url)
+        if workbook is not None:
+            week = week_ending(day)
+            current, previous, change = cushing_wpsr.workbook_levels(workbook, day, week)
+            digest = hashlib.sha256(workbook).hexdigest()
+            return {"date": str(day), "week": str(week), "change": str(change),
+                    "inventory_million_bbl": str(current), "prior_inventory_million_bbl": str(previous),
+                    "source_id": f"EIA-WPSR-{day:%Y%m%d}-T2", "source_url": workbook_url, "table_url": workbook_url,
+                    "issue_sha256": digest, "table_sha256": digest, "retrieved_at": clock().isoformat()}
     issue = issue_url(day)
     html = fetch(issue)
     if html is None:
@@ -131,10 +149,17 @@ def validate(row, cutoff):
         raise ValueError("Public index fields differ from the EIA-only schema")
     day = date.fromisoformat(row["date"])
     receipt = datetime.fromisoformat(row["retrieved_at"])
+    modern = day >= cushing_wpsr.CUTOVER and row["source_id"] == f"EIA-WPSR-{day:%Y%m%d}-T2"
+    if modern:
+        workbook_url = cushing_wpsr.archived_workbook(day)
+        valid_source = (row["source_url"] == row["table_url"] == workbook_url
+                        and row["issue_sha256"] == row["table_sha256"] and set(row) == FIELDS)
+    else:
+        valid_source = (row["source_id"] == f"EIA-WPSR-{day:%Y%m%d}-T4"
+                        and row["source_url"] == issue_url(day) and row["table_url"] in table_urls(day))
     if (day < FIRST or day.weekday() not in (2, 3) or row["date"] != day.isoformat()
             or row["week"] != week_ending(day).isoformat()
-            or row["source_id"] != f"EIA-WPSR-{day:%Y%m%d}-T4" or row["source_url"] != issue_url(day)
-            or row["table_url"] not in table_urls(day)
+            or not valid_source
             or not re.fullmatch(r"[+-]?\d+(?:\.\d+)?", row["change"])
             or not all(re.fullmatch(r"[a-f0-9]{64}", row[k]) for k in ("issue_sha256", "table_sha256"))
             or receipt.tzinfo is None or not archive_due(day) <= receipt <= cutoff):

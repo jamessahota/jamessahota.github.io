@@ -24,7 +24,7 @@ const replay = historical ? validateTrade(replayRecord,replayDay,'historical_rep
     {row && <>
       <p>For the week ending {releaseLabel(row.week)}, Cushing crude inventories were <strong>{movement(row.change, row.prior_inventory_million_bbl)}</strong>{row.prior_inventory_million_bbl && row.inventory_million_bbl
         ? <>, from {row.prior_inventory_million_bbl} to {row.inventory_million_bbl} million barrels</> : null}.</p>
-      <p class="sample-output__source"><a href={row.source_url}>EIA Weekly Petroleum Status Report, Table 4</a></p>
+      <p class="sample-output__source"><a href={row.source_url}>EIA Weekly Petroleum Status Report, {row.source_url.endsWith('/psw02.2.xlsx') ? 'Table 2' : 'Table 4'}</a></p>
     </>}
     {historical && replay ? <>
       <p>The historical replay bought January WTI and sold February WTI using archived minute bars.</p>
