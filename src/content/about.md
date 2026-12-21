@@ -55,6 +55,6 @@ I co-founded 6:05 Markets, a student-led research group at the University of Chi
 
 The name refers to the moment five minutes after a headline, when the first reaction has begun to settle. That’s when I want to ask what has changed, what is already reflected in prices and what still needs to be understood.
 
-Before co-founding 6:05 Markets, I led the energy team at UChicago Commodities. In the summer of 2026, I interned in wealth management at HBL Bank UK in London, writing cross-asset market outlooks and working on fee benchmarking and tax analysis. Since October 2026, I have been a research contributor at Energy Flux, developing independently authored work on the US natural gas market for publication.
+Before co-founding 6:05 Markets, I led the energy team at UChicago Commodities. In the summer of 2026, I interned in wealth management at HBL Bank UK in London, writing cross-asset market outlooks and working on fee benchmarking and tax analysis. Since October 2026, I have been a research contributor at Energy Flux. In December, I co-authored [Henry Hub’s hidden subsidy](/research/henry-hubs-hidden-subsidy/) with Seb Kennedy, examining the role of Permian associated gas production in US natural gas pricing.
 
 The questions that interest me most link physical constraints to prices: a shipping strait, a canal, a refinery outage or a pipeline running at capacity.

@@ -33,12 +33,15 @@
   location: Chicago, IL
   start: 2026-10
   highlights:
-    - Investigating why Henry Hub natural gas prices have remained subdued despite record US LNG feedgas demand.
-    - Developing independently authored research for publication, working directly with the founder of Energy Flux.
+    - Co-authored Henry Hub’s hidden subsidy with Seb Kennedy on why US gas prices stayed flat amid record LNG exports.
+    - Analysed EIA data for January–July 2026 and attributed nearly half of the 2.1 Bcf/d year-on-year rise in Permian gas output to higher gas-to-oil ratios and the rest to increased oil production.
   showOnHome: true
   homeSummary: >-
-    I am developing research on the US natural gas market for publication, working directly
-    with the founder of Energy Flux.
+    Seb Kennedy and I examined how associated gas production in the Permian helped keep US
+    natural gas prices in check despite record LNG exports.
+  related:
+    label: Henry Hub’s hidden subsidy
+    href: /research/henry-hubs-hidden-subsidy/
 
 - id: hbl-bank-uk
   order: 3

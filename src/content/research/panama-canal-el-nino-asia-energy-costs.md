@@ -25,8 +25,7 @@ publicationStatus: published
 visibility: public
 originalUrl: https://605-markets.com/report/panama-canal-el-nino-risks-raising-asias-energy-import-costs/
 fullReportMinutes: 16
-featured: true
-order: 2
+featured: false
 
 keyNumbers:
   - value: 33 slots

@@ -40,7 +40,7 @@ const description =
     </p>
     <h1 class="display">Research</h1>
     <p class="lede">
-      Independent research and work published with 6:05 Markets on oil, gas, refining and the routes
+      Independent research and work published with 6:05 Markets and Energy Flux on oil, natural gas, refining and the routes
       that connect them. Dated price views from these reports are scored against the market in{' '}
       <a href="#views">Views and outcomes</a>, including any that miss.
     </p>
@@ -134,6 +134,7 @@ const description =
               data-search={searchable(
                 [
                   entry.data.title,
+                  entry.data.authors.join(' '),
                   entry.data.standfirst ?? '',
                   entry.data.summary,
                   entry.data.flagshipCase?.symbol ?? '',

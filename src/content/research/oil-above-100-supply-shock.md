@@ -25,7 +25,7 @@ visibility: public
 originalUrl: https://605-markets.com/report/oil-above-100-is-a-real-supply-shock-but-not-a-permanent-price-regime/
 fullReportMinutes: 19
 featured: true
-order: 1
+order: 2
 tradeSetup:
   asOf: 2026-11-17
   title: "Brent: waiting for a better price"
