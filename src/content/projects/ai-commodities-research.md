@@ -7,6 +7,11 @@ summary: >-
 homeSummary: >-
   From company research and valuation to energy-market reports and trading tools,
   built on shared data, modelling and review infrastructure.
+experienceSummary: >-
+  Built an AI-assisted Python system and backtested WTI strategies across 72 eligible EIA inventory
+  releases using one-minute futures data and estimated costs, then tested the same rules on Brent.
+  The tools score 24-hour oil and gas forecasts against benchmarks, estimate break-even probabilities
+  and compare historical losses across futures, calendar spreads and crack spreads.
 kind: Independent project
 start: 2026-07
 visibility: public

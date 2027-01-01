@@ -42,5 +42,8 @@ test('selected research leads with Energy Flux and keeps Panama in the archive',
 test('the CV build preserves the exact approved public asset', () => {
   const publicCV = readFileSync(new URL('../public/James-Sahota-Resume.pdf', import.meta.url));
   assert.deepEqual(readFileSync(new URL('../dist/James-Sahota-Resume.pdf', import.meta.url)), publicCV);
-  assert.ok(html('cv/index.html').includes('December 2026'));
+  const profile = readFileSync(new URL('../src/content/profile.yaml', import.meta.url), 'utf8');
+  const updated = profile.match(/^  updated: ([A-Z][a-z]+ \d{4})$/m)?.[1];
+  assert.ok(updated, 'CV needs an update month and year');
+  assert.ok(html('cv/index.html').includes(`Curriculum vitae · Updated ${updated}`));
 });

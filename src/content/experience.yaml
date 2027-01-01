@@ -12,17 +12,18 @@
   location: Chicago, IL
   start: 2026-04
   highlights:
-    - Co-founded and manage a markets-research organisation of 40+ members, including 25+ analysts across nine sector teams.
-    - Set analyst responsibilities, editorial standards and publication processes, overseeing weekly research across energy, commodities and macroeconomics.
-    - Lead the oil-and-gas desk and the published research featured here, setting market views, assigning writing, writing core sections and reviewing each piece before publication.
-    - Built the website, report templates and publication infrastructure. Across its work, 6:05 Markets has generated 130,000+ impressions and 22,000+ click-throughs.
+    - Co-founded and lead a 40+ member markets research organisation whose publications have generated 130,000+ impressions and 22,000+ click-throughs.
+    - Spearhead expansion to other universities, supporting the launch and development of a Cornell University chapter.
+    - Oversee 25+ analysts across nine sector teams, leading research into energy markets, supply disruptions and commodity pricing.
+    - Modelled the impact of Panama Canal transit restrictions on LNG and LPG freight economics, assessing alternative shipping routes and delivered commodity costs.
+    - Organised and hosted industry speaker events featuring professionals from firms including Morgan Stanley and Castleton Commodities International.
   showOnHome: true
   homeSummary: >-
-    I co-run a 40+ member student-led market research group: I set its editorial standards, manage
-    publication and lead its oil-and-gas desk.
+    I co-lead a 40+ member research group, oversee 25+ analysts across nine sector teams
+    and support the launch of a Cornell University chapter.
   related:
-    label: Research published with 6:05 Markets
-    href: /research/
+    label: Panama Canal and Asian energy costs
+    href: /research/panama-canal-el-nino-asia-energy-costs/
 
 - id: energy-flux
   order: 2
@@ -46,20 +47,20 @@
 - id: hbl-bank-uk
   order: 3
   organisation: HBL Bank UK
-  role: Wealth Management Intern, Wealth Services
+  role: Wealth Management Intern – Wealth Services
   kind: Internship
   location: London, UK
   start: 2026-07
   end: 2026-09
   highlights:
-    - Produced market outlooks covering equities, rates, FX and commodities.
+    - Produced cross-asset market outlooks across equities, rates, FX and commodities.
     - Benchmarked custody, dealing and FX charges against UK private banks and investment platforms for a Consumer Duty fair-value assessment.
-    - Supported the HBL Wealth launch and rebrand by creating client brochures, presentations and execution-only market materials.
-    - Analysed Pakistani capital gains tax, FIFO loss allocation and Super Tax in omnibus accounts; built calculation tools and assessed operational solutions.
+    - Verified trade blotter data and contributed to management information reporting for the Wealth Services team.
+    - Analysed Pakistani capital gains tax, FIFO loss allocation and Super Tax in omnibus accounts. Built calculation tools and assessed operational solutions.
   showOnHome: true
   homeSummary: >-
     I produced cross-asset market outlooks, benchmarked fees for a Consumer Duty fair-value
-    assessment and prepared client materials for the HBL Wealth launch.
+    assessment and verified trade blotter data for the Wealth Services team.
 
 - id: uchicago-commodities
   order: 4

@@ -17,8 +17,8 @@
       courses:
         - Microeconomics
         - Macroeconomics
-        - Financial Accounting
         - "Trading: From Game Theory to Finance"
+        - Financial Accounting
   # Courses being taken now. Move them into the appropriate subject when the quarter ends.
   courseworkInProgress: []
   activities:

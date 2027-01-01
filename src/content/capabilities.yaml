@@ -18,9 +18,9 @@
   order: 2
   title: Data and tools
   description: >-
-    Backtesting with point-in-time data and transaction costs, financial-data integration,
-    multi-agent research workflows and Excel. I use AI coding tools to build and test research
-    systems, with checks on the calculations.
+    I use Excel and PowerPoint for analysis and presentations. I integrate financial data
+    into multi-agent AI research workflows and backtest strategies using point-in-time data
+    and estimated trading costs.
   evidence:
     - label: AI commodities research project
       href: /projects/ai-commodities-research/

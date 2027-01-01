@@ -7,9 +7,13 @@ summary: >-
 homeSummary: >-
   Run a hedged crude book at Cushing. Manage tank space, trade WTI futures and book deliveries
   across seven historical scenarios using EIA prices.
-kind: Trading game
+experienceSummary: >-
+  Built a physical crude trading simulator with seven historical replays using EIA prices.
+  It models how WTI hedges, storage constraints and forward deliveries affect P&L at Cushing.
+  A Hurricane Harvey case study compares selling crude locally in stages with holding hedged
+  inventory, showing how basis risk and storage costs affected the result.
+kind: Physical crude trading simulator
 start: 2026-11
-end: 2026-11
 visibility: public
 game: cargo-desk
 facts:

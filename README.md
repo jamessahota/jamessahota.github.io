@@ -120,7 +120,7 @@ Edit `src/content/about.md`. The body is the biography. `approach` and `beyondWo
 
 ### Update a role or add one
 
-Edit `src/content/experience.yaml`. Each role has an `order` (1 comes first), dates as `YYYY-MM`, and one to four `highlights`. Leave out `end` for a current role. `showOnHome: true` with a `homeSummary` adds it to the homepage.
+Edit `src/content/experience.yaml`. Each role has an `order` (1 comes first), dates as `YYYY-MM`, and one to five `highlights`. Leave out `end` for a current role. `showOnHome: true` with a `homeSummary` adds it to the homepage.
 
 ### Replace the CV
 
